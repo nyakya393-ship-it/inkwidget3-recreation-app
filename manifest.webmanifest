@@ -1,0 +1,33 @@
+{
+  "name": "イカウィジェット3再現アプリ",
+  "short_name": "イカウィジェット3",
+  "description": "Splatoon 3のプレイヤー情報・バトル記録・サーモンラン記録を確認できるアプリ（サンプルデータ動作版）。",
+  "lang": "ja",
+  "dir": "ltr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f1f3f8",
+  "theme_color": "#ff6a00",
+  "icons": [
+    {
+      "src": "assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -1,0 +1,1703 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ff6a00" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1117" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="イカウィジェット3">
+<meta name="description" content="Splatoon 3のプレイヤー情報・バトル記録・サーモンラン記録を確認できるアプリ（サンプルデータ動作版）。">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<title>イカウィジェット3再現アプリ</title>
+<style>
+:root{
+  --bg:#f1f3f8; --surface:#ffffff; --surface2:#f7f8fc; --text:#151922; --muted:#5c6678;
+  --border:#e1e5ee; --accent:#ff6a00; --accent-soft:#fff0e3; --accent2:#6c4cff;
+  --win:#1fa971; --lose:#8a93a6; --track:#e6e9f2; --danger:#e04545;
+  --hdr:rgba(241,243,248,.88); --shadow:0 6px 20px rgba(20,25,40,.08);
+}
+[data-theme="dark"]{
+  --bg:#0f1117; --surface:#191d26; --surface2:#20252f; --text:#eef1f7; --muted:#9aa4b8;
+  --border:#2a3140; --accent:#ff7d1f; --accent-soft:#3a2413; --accent2:#9a7bff;
+  --win:#2bc48a; --lose:#7c8699; --track:#2a3140; --danger:#ff6b6b;
+  --hdr:rgba(15,17,23,.88); --shadow:0 6px 20px rgba(0,0,0,.35);
+}
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+html,body{margin:0;padding:0}
+body{
+  background:var(--bg); color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic UI","Noto Sans JP",system-ui,sans-serif;
+  font-size:15px; line-height:1.5; -webkit-font-smoothing:antialiased;
+  transition:background .2s ease, color .2s ease;
+}
+body.no-anim *{transition:none !important; animation:none !important}
+button{font:inherit; color:inherit; cursor:pointer}
+button:focus-visible,[role="button"]:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+svg{display:block}
+#app{max-width:780px; margin:0 auto; min-height:100vh; position:relative}
+header{
+  position:sticky; top:0; z-index:20; height:54px;
+  display:grid; grid-template-columns:44px minmax(0,1fr) auto; align-items:center; gap:4px;
+  padding:0 8px; background:var(--hdr); backdrop-filter:blur(12px);
+  border-bottom:1px solid var(--border);
+}
+#hdr-back{grid-column:1}
+#hdr-title{grid-column:2; margin:0; font-size:17px; font-weight:700; text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.hdr-right{grid-column:3; display:flex; align-items:center; gap:2px; justify-content:flex-end}
+.icon-btn{
+  width:38px; height:38px; border-radius:12px; border:none; background:transparent;
+  display:grid; place-items:center; color:var(--text); position:relative;
+}
+.icon-btn:hover{background:var(--surface2)}
+.icon-btn[disabled]{opacity:.3; cursor:default}
+#btn-refresh.spinning svg{animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+#refresh-badge{
+  position:absolute; bottom:-2px; right:-4px; font-size:10px; font-weight:700;
+  background:var(--accent); color:#fff; border-radius:8px; padding:0 4px; line-height:15px;
+}
+main{padding:12px 14px 96px; min-height:calc(100vh - 54px)}
+main.detail{padding-bottom:32px}
+#tabbar{
+  position:fixed; left:0; right:0; bottom:0; z-index:20;
+  max-width:780px; margin:0 auto; display:grid; grid-template-columns:repeat(4,1fr);
+  background:var(--hdr); backdrop-filter:blur(12px); border-top:1px solid var(--border);
+  padding-bottom:env(safe-area-inset-bottom,0);
+}
+.tab-btn{
+  border:none; background:transparent; padding:8px 4px 9px; display:flex; flex-direction:column;
+  align-items:center; gap:3px; color:var(--muted); font-size:11px; font-weight:600;
+}
+.tab-btn .tab-ic{width:26px; height:26px; display:grid; place-items:center; border-radius:9px}
+.tab-btn.on{color:var(--accent)}
+.tab-btn.on .tab-ic{background:var(--accent-soft)}
+body.compact main{padding-left:10px; padding-right:10px}
+body.compact{font-size:13.5px}
+body.compact .card{padding:10px; border-radius:13px}
+body.compact .list-row{min-height:42px; padding:6px 4px}
+
+.card{background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:14px; box-shadow:var(--shadow)}
+.stack>*+*{margin-top:12px}
+.row{display:flex; align-items:center; gap:10px}
+.grow{flex:1; min-width:0}
+.muted{color:var(--muted)}
+.small{font-size:12px}
+.tiny{font-size:11px}
+.ellipsis{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.section-head{display:flex; align-items:baseline; justify-content:space-between; margin:18px 2px 8px}
+.section-head h2{margin:0; font-size:15px; font-weight:700}
+h3{margin:0 0 8px; font-size:14px; font-weight:700}
+
+.avatar{
+  flex:none; border-radius:14px; display:grid; place-items:center; color:#fff; font-weight:800;
+  background:linear-gradient(135deg, hsl(var(--h,24) 85% 55%), hsl(calc(var(--h,24) + 40) 80% 45%));
+  box-shadow:inset 0 -6px 12px rgba(0,0,0,.15);
+}
+.av-28{width:28px; height:28px; font-size:12px; border-radius:9px}
+.av-44{width:44px; height:44px; font-size:17px; border-radius:13px}
+.av-64{width:64px; height:64px; font-size:24px; border-radius:18px}
+
+.chip{
+  border:1px solid var(--border); background:var(--surface); border-radius:999px;
+  padding:6px 12px; font-size:12.5px; font-weight:600; color:var(--text); white-space:nowrap;
+}
+.chip.on{background:var(--accent); border-color:var(--accent); color:#fff}
+.chip.sm{padding:4px 10px; font-size:12px}
+.chiprow{display:flex; flex-wrap:wrap; gap:8px}
+
+/* filter bar */
+.filterbar{display:flex; gap:8px; overflow-x:auto; padding:2px 0 10px; scrollbar-width:none}
+.filterbar::-webkit-scrollbar{display:none}
+.filter-btn{
+  flex:none; display:inline-flex; align-items:center; gap:5px; border:1px solid var(--border);
+  background:var(--surface); border-radius:999px; padding:7px 12px; font-size:12.5px; font-weight:600;
+}
+.filter-btn.on{border-color:var(--accent); color:var(--accent); background:var(--accent-soft)}
+.filter-btn .dot{background:var(--accent); color:#fff; border-radius:999px; font-size:10px; padding:0 5px; line-height:16px}
+
+/* profile */
+.profile-card{display:flex; align-items:center; gap:14px; cursor:pointer; position:relative; overflow:hidden}
+.profile-card::after{content:""; position:absolute; inset:auto -30px -50px auto; width:140px; height:140px; border-radius:50%; background:radial-gradient(circle at 30% 30%, hsl(24 100% 60% / .25), transparent 65%); pointer-events:none}
+.profile-name{font-size:19px; font-weight:800; line-height:1.25}
+.profile-title{font-size:12px; color:var(--muted); margin-bottom:2px}
+.plate{display:inline-block; font-size:11px; padding:1px 8px; border-radius:6px; background:var(--surface2); border:1px solid var(--border)}
+.badge-row{display:flex; flex-wrap:wrap; gap:6px; margin-top:8px}
+.badge{font-size:11px; padding:2px 8px; border-radius:999px; background:var(--accent-soft); color:var(--accent); font-weight:700}
+
+.list-row{display:flex; align-items:center; gap:11px; padding:9px 4px; border-radius:12px; cursor:pointer; border:none; background:transparent; width:100%; text-align:left}
+.list-row:hover{background:var(--surface2)}
+.list-row+.list-row{border-top:1px solid var(--border)}
+.fname{font-weight:700; font-size:14px}
+.fsub{font-size:12px; color:var(--muted); display:flex; align-items:center; gap:5px}
+.dot-status{width:8px; height:8px; border-radius:50%; flex:none}
+.st-playing{background:var(--win); box-shadow:0 0 0 3px color-mix(in srgb, var(--win) 25%, transparent)}
+.st-online{background:#f0a500}
+.st-offline{background:var(--lose)}
+.chev{color:var(--muted); flex:none}
+
+/* battle / salmon cards */
+.day-head{font-size:12px; font-weight:700; color:var(--muted); margin:14px 2px 6px}
+.bcard{display:flex; gap:0; background:var(--surface); border:1px solid var(--border); border-radius:14px; overflow:hidden; cursor:pointer; box-shadow:var(--shadow)}
+.bcard+.bcard{margin-top:8px}
+.bstripe{width:6px; flex:none}
+.bmain{padding:10px 12px; flex:1; min-width:0}
+.btop{display:flex; align-items:center; gap:8px; margin-bottom:2px}
+.res{font-size:11px; font-weight:800; letter-spacing:.04em; padding:1px 7px; border-radius:6px}
+.res.win{background:color-mix(in srgb, var(--win) 18%, transparent); color:var(--win)}
+.res.lose{background:color-mix(in srgb, var(--lose) 20%, transparent); color:var(--lose)}
+.bname{font-weight:700; font-size:14.5px}
+.bmeta{font-size:12px; color:var(--muted); margin-top:2px}
+.award{display:inline-block; font-size:11px; font-weight:700; color:#fff; background:var(--accent2); border-radius:6px; padding:1px 6px; margin-top:4px}
+
+/* detail */
+.hero{border-radius:18px; padding:16px; color:#fff; position:relative; overflow:hidden; box-shadow:var(--shadow)}
+.hero::after{content:""; position:absolute; right:-30px; top:-40px; width:170px; height:170px; border-radius:50%; background:rgba(255,255,255,.12)}
+.hero .h-sub{font-size:12px; opacity:.9; font-weight:600}
+.hero .h-main{font-size:21px; font-weight:800; margin-top:2px}
+.hero .h-tags{display:flex; flex-wrap:wrap; gap:6px; margin-top:10px}
+.hero .tag{font-size:11.5px; font-weight:700; background:rgba(255,255,255,.2); padding:3px 9px; border-radius:999px; backdrop-filter:blur(4px)}
+.kv{display:grid; grid-template-columns:1fr 1fr; gap:8px 14px}
+.kv>div{display:flex; flex-direction:column}
+.kv .k{font-size:11px; color:var(--muted)}
+.kv .v{font-weight:700; font-size:13.5px}
+.stat-grid{display:grid; grid-template-columns:repeat(4,1fr); gap:8px}
+.stat-grid.three{grid-template-columns:repeat(3,1fr)}
+.stat-grid.two{grid-template-columns:repeat(2,1fr)}
+.stat-card{background:var(--surface2); border:1px solid var(--border); border-radius:12px; padding:9px 6px; text-align:center}
+.stat-card .sv{font-size:17px; font-weight:800; line-height:1.2}
+.stat-card .sl{font-size:10.5px; color:var(--muted); margin-top:1px}
+.stat-ic{color:var(--accent); display:flex; justify-content:center; margin-bottom:2px}
+.team-title{display:flex; align-items:center; gap:6px; font-size:12.5px; font-weight:700; margin:12px 2px 4px}
+.team-bar{width:4px; height:14px; border-radius:2px}
+.ptitle{font-size:11px; color:var(--muted)}
+.prow-stats{font-size:11.5px; color:var(--muted); margin-top:1px; white-space:nowrap}
+.eq-note{font-size:11px; color:var(--muted)}
+.gear{display:grid; grid-template-columns:repeat(3,1fr); gap:8px}
+.gear-item{background:var(--surface2); border:1px solid var(--border); border-radius:12px; padding:9px; text-align:center}
+.gear-ic{width:40px; height:40px; margin:0 auto 5px; border-radius:12px; display:grid; place-items:center; background:linear-gradient(135deg, hsl(var(--h,24) 80% 58%), hsl(calc(var(--h,24) + 50) 75% 45%)); color:#fff}
+.gear-name{font-size:11.5px; font-weight:700}
+.gear-powers{font-size:10.5px; color:var(--muted); margin-top:3px; line-height:1.35}
+.wave-card{border-left:4px solid var(--accent)}
+.wave-top{display:flex; align-items:center; justify-content:space-between; margin-bottom:6px}
+.wave-tag{font-size:11px; font-weight:700; background:var(--surface2); border:1px solid var(--border); border-radius:6px; padding:1px 7px}
+.wave-ok{color:var(--win); font-weight:800; font-size:12px}
+.wave-ng{color:var(--danger); font-weight:800; font-size:12px}
+.wave-players{margin-top:8px; border-top:1px solid var(--border); padding-top:4px}
+
+/* analysis */
+.segmented{display:grid; grid-template-columns:1fr 1fr; background:var(--surface2); border:1px solid var(--border); border-radius:12px; padding:3px; gap:3px}
+.segmented button{border:none; background:transparent; padding:8px; border-radius:9px; font-weight:700; font-size:13px; color:var(--muted)}
+.segmented button.on{background:var(--surface); color:var(--text); box-shadow:var(--shadow)}
+.ring-wrap{display:flex; justify-content:center; margin:6px 0 10px}
+.ring{width:132px; height:132px; border-radius:50%; background:conic-gradient(var(--accent) calc(var(--p) * 1%), var(--track) 0); display:grid; place-items:center; transition:background .3s}
+.ring-in{width:104px; height:104px; border-radius:50%; background:var(--surface); display:flex; flex-direction:column; align-items:center; justify-content:center}
+.ring-in b{font-size:26px; font-weight:800; line-height:1.1}
+.ring-in span{font-size:11px; color:var(--muted)}
+.bar-row{display:grid; grid-template-columns:minmax(72px, auto) 1fr 52px; align-items:center; gap:8px; padding:5px 0; font-size:12px}
+.bar-label{white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:120px}
+.bar-track{height:9px; border-radius:999px; background:var(--track); overflow:hidden}
+.bar-fill{height:100%; border-radius:999px}
+.bar-val{text-align:right; color:var(--muted); font-variant-numeric:tabular-nums}
+
+/* settings */
+.set-section{margin-top:16px}
+.set-section h2{font-size:12px; color:var(--muted); font-weight:700; margin:0 4px 6px; letter-spacing:.03em}
+.set-item{display:flex; align-items:center; justify-content:space-between; gap:12px; padding:11px 12px; width:100%; background:transparent; border:none; text-align:left; font-size:13.5px}
+.set-item+.set-item{border-top:1px solid var(--border)}
+.set-item .si-label{font-weight:600}
+.set-item .si-sub{font-size:11.5px; color:var(--muted); margin-top:1px}
+.set-item.danger .si-label{color:var(--danger)}
+.toggle{width:44px; height:26px; border-radius:999px; background:var(--track); position:relative; border:none; flex:none; transition:background .15s}
+.toggle::after{content:""; position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.25); transition:transform .15s}
+.toggle.on{background:var(--accent)}
+.toggle.on::after{transform:translateX(18px)}
+.theme-seg{display:grid; grid-template-columns:repeat(3,1fr); gap:6px; padding:10px 12px}
+.theme-seg button{border:1px solid var(--border); background:var(--surface2); border-radius:10px; padding:8px 4px; font-size:12px; font-weight:600}
+.theme-seg button.on{background:var(--accent); border-color:var(--accent); color:#fff}
+
+/* sheet */
+.sheet-backdrop{position:fixed; inset:0; background:rgba(10,12,18,.5); z-index:50; display:flex; align-items:flex-end; justify-content:center}
+.sheet{background:var(--surface); width:100%; max-width:780px; border-radius:18px 18px 0 0; padding:14px 16px calc(18px + env(safe-area-inset-bottom,0)); max-height:84vh; overflow:auto; box-shadow:0 -8px 30px rgba(0,0,0,.25)}
+.sheet-head{display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; position:sticky; top:-14px; background:var(--surface); padding:6px 0 8px}
+.sheet-head h3{margin:0; font-size:15px}
+.sheet-section{margin-bottom:14px}
+.sheet-section h4{margin:0 0 7px; font-size:12px; color:var(--muted); font-weight:700}
+.sheet-actions{display:flex; gap:8px; margin-top:14px}
+.btn{flex:1; border:1px solid var(--border); background:var(--surface2); border-radius:12px; padding:11px; font-weight:700; font-size:13.5px}
+.btn.primary{background:var(--accent); border-color:var(--accent); color:#fff}
+.btn.danger{background:var(--danger); border-color:var(--danger); color:#fff}
+.btn.ghost{background:transparent}
+.check-row{display:flex; align-items:center; gap:10px; padding:9px 2px; border:none; background:transparent; width:100%; text-align:left; font-size:13.5px}
+.check-box{width:20px; height:20px; border-radius:6px; border:2px solid var(--border); display:grid; place-items:center; flex:none}
+.check-box.on{background:var(--accent); border-color:var(--accent); color:#fff}
+.note{background:var(--surface2); border:1px solid var(--border); border-radius:10px; padding:10px 12px; font-size:12px; color:var(--muted); line-height:1.6}
+.note.warn{border-color:color-mix(in srgb, var(--accent) 40%, var(--border))}
+.empty{text-align:center; padding:40px 16px; color:var(--muted)}
+.empty b{display:block; color:var(--text); font-size:15px; margin-bottom:4px}
+.empty .btn{display:inline-block; flex:none; margin-top:12px; padding:9px 18px}
+#banners{position:sticky; top:54px; z-index:19; max-width:780px; margin:0 auto}
+.banner{
+  display:flex; align-items:center; justify-content:center; gap:10px; flex-wrap:wrap;
+  font-size:12px; font-weight:600; padding:8px 14px; text-align:center;
+  background:#3b465c; color:#fff;
+}
+.banner.update{background:var(--accent); color:#fff}
+.banner .banner-btn{
+  border:none; background:rgba(255,255,255,.22); color:#fff; font-weight:700; font-size:12px;
+  border-radius:8px; padding:4px 12px;
+}
+#toast{
+  position:fixed; left:50%; bottom:86px; transform:translate(-50%, 16px); z-index:80;
+  background:rgba(20,24,34,.94); color:#fff; font-size:12.5px; padding:9px 16px; border-radius:999px;
+  opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; max-width:88vw; text-align:center;
+}
+#toast.show{opacity:1; transform:translate(-50%, 0)}
+@media (min-width:600px){
+  .sheet-backdrop{align-items:center; padding:20px}
+  .sheet{border-radius:18px; max-width:520px; padding:16px 18px 18px}
+  .sheet-head{top:-16px}
+  main{padding:16px 18px 104px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <button id="hdr-back" class="icon-btn" hidden aria-label="戻る"></button>
+    <h1 id="hdr-title"></h1>
+    <div class="hdr-right">
+      <button id="hdr-older" class="icon-btn" hidden aria-label="古いバトル"></button>
+      <button id="hdr-newer" class="icon-btn" hidden aria-label="新しいバトル"></button>
+      <button id="btn-refresh" class="icon-btn" aria-label="データ更新"></button>
+      <button id="btn-settings" class="icon-btn" aria-label="設定"></button>
+    </div>
+  </header>
+  <div id="banners">
+    <div id="net-banner" class="banner" hidden>オフライン: 保存済みデータを表示しています</div>
+    <div id="update-banner" class="banner update" hidden>新しいバージョンがあります<button class="banner-btn" data-act="apply-update">更新</button></div>
+  </div>
+  <main id="view"></main>
+  <nav id="tabbar" aria-label="メインナビゲーション"></nav>
+</div>
+<div id="sheet-root"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<input type="file" id="restore-file" accept=".json,application/json" hidden>
+
+<script>
+(function(){
+'use strict';
+
+/* ---------------- icons ---------------- */
+const IC = {
+  player:'<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a8 8 0 0 1 16 0v1"/></svg>',
+  battle:'<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>',
+  salmon:'<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12c3-5 8-7 13-5l4-3v16l-4-3c-5 2-10 0-13-5z"/><circle cx="8.5" cy="11" r="1" fill="currentColor" stroke="none"/></svg>',
+  analysis:'<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
+  refresh:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"/></svg>',
+  gear:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+  back:'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>',
+  chevR:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
+  chevL:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>',
+  close:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+  check:'<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>',
+  kill:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg>',
+  death:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M9 10h.01M15 10h.01M9.5 15.5c1.5-1 3.5-1 5 0"/></svg>',
+  special:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.2 5.6L20 10l-4.5 3.6L17 20l-5-3.2L7 20l1.5-6.4L4 10l5.8-1.4z"/></svg>',
+  turf:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c3 4 6 6.5 6 10a6 6 0 0 1-12 0c0-3.5 3-6 6-10z"/></svg>',
+  gold:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="7" rx="6" ry="3"/><path d="M6 7v5c0 1.7 2.7 3 6 3s6-1.3 6-3V7"/><path d="M6 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/></svg>',
+  rescue:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 0-3.2 6.4"/><path d="M20 7v5h-5"/></svg>',
+  boss:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8l4 3 4-5 4 5 4-3-1.5 10h-13z"/></svg>',
+  weapon:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10h10l5-4v12l-5-4H4z"/><path d="M7 14v5"/></svg>'
+};
+
+/* ---------------- constants & utils ---------------- */
+const TABS = ['player','battle','salmon','analysis'];
+const TAB_LABEL = {player:'プレイヤー', battle:'バトル', salmon:'サーモンラン', analysis:'分析'};
+const WD = ['日','月','火','水','木','金','土'];
+const STAGES_B = ['バンカラ街','ゴンズイ地区','マヒマヒリゾート&スパ','スメーシーワールド','タラポートショッピングパーク','ユノハナ大渓谷','キンメダイ美術館','海女美術大学','ナメロウ金属','マテガイ放水路','クサヤ温泉','ヒラメが丘団地','ヤガラ市場','マサバ海峡大橋'];
+const RULES = ['ガチエリア','ガチヤグラ','ガチホコバトル','ガチアサリ'];
+const MODES = ['バンカラマッチ','レギュラーマッチ','エクストラマッチ'];
+const INKS = [{name:'オレンジ',color:'#ff7a1a'},{name:'ブルー',color:'#2f7cff'},{name:'グリーン',color:'#2fb96a'},{name:'パープル',color:'#9a5bff'},{name:'イエロー',color:'#d9a800'},{name:'ピンク',color:'#ff5da2'}];
+const AWARDS = ['バトルNO.1','たおした数NO.1','スペシャルNO.1','インクパフォーマンスNO.1'];
+const PLAYER_NAMES = ['イカすけ','タコはち','ぬりかべ','しおから','ゲソりん','スミゾウ','あおいか','ゆずポン','ブキヤ','モヒカン','ハンター','インク丸','ホタルビ','カモン','シオカラ','メンダコ'];
+const TITLES = ['うっかりものの','ガチ勢の','のんびり屋の','くいしんぼうの','ねむりねこの','ひたむきな','いさましい','おおざっぱな','こだわり屋の','あわてんぼうの'];
+const PLATES = ['フレッシュなプレート','夜ふかしのプレート','イカしたプレート','のんびりプレート','バトル好きのプレート'];
+const BADGES_POOL = ['S+ バッジ','サーモンラン たつじん+1','バンカラマッチ ランク','フェスの英雄','エリア制圧の証'];
+const WEAPONS = [
+  {name:'スプラシューター', sub:'スプラッシュボム', special:'ウルトラショット'},
+  {name:'わかばシューター', sub:'スプラッシュシールド', special:'グレートバリア'},
+  {name:'シャープマーカー', sub:'キューバンボム', special:'マルチミサイル'},
+  {name:'プロモデラーMG', sub:'スプラッシュボム', special:'インクアーマー'},
+  {name:'スプラローラー', sub:'キューバンボム', special:'グレートバリア'},
+  {name:'カーボンローラー', sub:'スプラッシュシールド', special:'インクアーマー'},
+  {name:'スプラチャージャー', sub:'スプラッシュボム', special:'ウルトラショット'},
+  {name:'リッター4K', sub:'スプラッシュシールド', special:'ウルトラショット'},
+  {name:'ノヴァブラスター', sub:'スプラッシュボム', special:'サメライド'},
+  {name:'ホクサイ', sub:'キューバンボム', special:'ウルトラショット'},
+  {name:'パブロ', sub:'キューバンボム', special:'マルチミサイル'},
+  {name:'バケットスロッシャー', sub:'スプラッシュボム', special:'グレートバリア'},
+  {name:'スプラマニューバー', sub:'スプラッシュボム', special:'サメライド'},
+  {name:'トライストリンガー', sub:'キューバンボム', special:'マルチミサイル'},
+  {name:'ダイナモローラー', sub:'スプラッシュシールド', special:'グレートバリア'},
+  {name:'ヒッセン', sub:'キューバンボム', special:'ウルトラショット'},
+  {name:'エクスプロッシャー', sub:'スプラッシュシールド', special:'インクアーマー'},
+  {name:'スクリュースロッシャー', sub:'キューバンボム', special:'マルチミサイル'}
+];
+const GEAR_NAMES = {
+  head:['イカベッカ','ダイバーゴーグル','リュックキャップ','イカノルディックハット','サバゲーメット'],
+  clothes:['ベーシックTシャツ','フリースジャケット','マウンテンジャケット','スプラTシャツ','エスニックシャツ'],
+  shoes:['キャンバスシューズ','トレッキングブーツ','バスケットシューズ','ハイカットスニーカー','ノーリーバッツ']
+};
+const GEAR_POWERS = ['インク効率アップ(メイン)','インク効率アップ(サブ)','インク回復力アップ','ヒト移動速度アップ','イカダッシュ速度アップ','スペシャル増加量アップ','スペシャル性能アップ','復活時間短縮','相手インク影響軽減','スーパージャンプ時間短縮','爆風ダメージ軽減','サブウェポン伝説'];
+const SALMON_STAGES = ['シェケナダム','アラマキ砦','ムニエール臨時港','トキシラズいぶし工房','どんぴこ闘技場'];
+const SALMON_SPECIALS = ['カニタンク','トルネード','テイオウイカ'];
+const SALMON_WATERS = ['通常','干潮','満潮'];
+const SALMON_EVENTS = ['なし','なし','なし','ラッシュ','ハコビヤ','霧','ドスコイ大量発生','ヒカリバエ'];
+const SALMON_TYPES = ['通常バイト','BIG RUN','バチコン'];
+const SALMON_SUITS = [
+  {type:'オレンジつなぎ', h:24},{type:'ブルーつなぎ', h:215},{type:'グリーンつなぎ', h:145},{type:'イエローつなぎ', h:48},{type:'パープルつなぎ', h:268}
+];
+
+const ME = {id:'me', name:'kya nya', title:'ちゃっかりものの', plate:'フレッシュなプレート',
+  badges:['S+ バッジ','サーモンラン たつじん+1','バンカラマッチ ランク'], h:24};
+
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function prng(seed){let s=seed>>>0; return function(){s=(Math.imul(s,1664525)+1013904223)>>>0; return s/4294967296;};}
+function pick(rng, arr){return arr[Math.floor(rng()*arr.length)];}
+function ri(rng, min, max){return min + Math.floor(rng()*(max-min+1));}
+function hashHue(str){let h=0; for(let i=0;i<str.length;i++) h=(h*31+str.charCodeAt(i))>>>0; return h%360;}
+function pad2(n){return String(n).padStart(2,'0');}
+function fmtTime(ts){const d=new Date(ts); return pad2(d.getHours())+':'+pad2(d.getMinutes());}
+function fmtDay(ts){const d=new Date(ts); return (d.getMonth()+1)+'月'+d.getDate()+'日('+WD[d.getDay()]+')';}
+function fmtDT(ts){const d=new Date(ts); return d.getFullYear()+'/'+(d.getMonth()+1)+'/'+d.getDate()+' '+fmtTime(ts);}
+function fmtMDHM(ts){const d=new Date(ts); return (d.getMonth()+1)+'/'+d.getDate()+' '+fmtTime(ts);}
+function dayKey(ts){const d=new Date(ts); return d.getFullYear()+'-'+pad2(d.getMonth()+1)+'-'+pad2(d.getDate());}
+function relTime(ts){
+  if(!ts) return '不明';
+  const diff=(Date.now()-ts)/1000;
+  if(diff<60) return 'たった今';
+  if(diff<3600) return Math.floor(diff/60)+'分前';
+  if(diff<86400) return Math.floor(diff/3600)+'時間前';
+  if(diff<86400*7) return Math.floor(diff/86400)+'日前';
+  return fmtDT(ts);
+}
+function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
+
+/* ---------------- sample data ---------------- */
+function buildSampleData(now){
+  const rng = prng(20261221);
+  const roster = PLAYER_NAMES.map((name,i)=>({
+    id:'p'+i, name, title:TITLES[i%TITLES.length], plate:PLATES[i%PLATES.length],
+    badges:[BADGES_POOL[i%BADGES_POOL.length]], h:(i*47)%360
+  }));
+  const mkGear = (r)=>({
+    head:{name:pick(r,GEAR_NAMES.head), powers:[pick(r,GEAR_POWERS),pick(r,GEAR_POWERS),pick(r,GEAR_POWERS)]},
+    clothes:{name:pick(r,GEAR_NAMES.clothes), powers:[pick(r,GEAR_POWERS),pick(r,GEAR_POWERS),pick(r,GEAR_POWERS)]},
+    shoes:{name:pick(r,GEAR_NAMES.shoes), powers:[pick(r,GEAR_POWERS),pick(r,GEAR_POWERS),pick(r,GEAR_POWERS)]}
+  });
+  const mkWP = (r)=>{const w=pick(r,WEAPONS); return {weapon:w.name, sub:w.sub, special:w.special};};
+
+  // battles
+  const battles=[];
+  let t = now - 1000*60*ri(rng,20,100);
+  for(let i=0;i<28;i++){
+    const r = rng;
+    const tr = r();
+    const type = tr<0.55 ? 'バンカラマッチ' : (tr<0.85 ? 'レギュラーマッチ' : 'エクストラマッチ');
+    const rule = type==='レギュラーマッチ' ? 'ナワバリバトル' : pick(r,RULES);
+    const stage = pick(r,STAGES_B);
+    const meWP = mkWP(r);
+    const result = r()<0.55 ? 'win' : 'lose';
+    const ink = pick(r,INKS);
+    const enemyInk = pick(r,INKS.filter(x=>x!==ink));
+    const teamSize=4;
+    const others = roster.slice().sort(()=>r()-0.5).slice(0,7);
+    const me = {
+      id:'me', isMe:true, name:ME.name, title:ME.title, plate:ME.plate, badges:ME.badges, h:ME.h,
+      weapon:meWP.weapon, sub:meWP.sub, special:meWP.special, gear:mkGear(r),
+      stats:{kill:ri(r,3,15), death:ri(r,2,12), special:ri(r,1,6), turf:ri(r,700,1400)}
+    };
+    const players=[me];
+    others.forEach((o,idx)=>{
+      const wp=mkWP(r);
+      players.push({id:o.id, isMe:false, name:o.name, title:o.title, plate:o.plate, badges:o.badges, h:o.h,
+        weapon:wp.weapon, sub:wp.sub, special:wp.special, gear:mkGear(r),
+        stats:{kill:ri(r,2,14), death:ri(r,2,12), special:ri(r,0,6), turf:ri(r,600,1400)},
+        team: idx<3 ? 'alpha' : 'bravo'});
+    });
+    me.team='alpha';
+    const award = (result==='win' && r()<0.45) ? pick(r,AWARDS) : null;
+    battles.push({
+      id:'b'+String(i).padStart(2,'0'), type, rule, stage,
+      playedAt:new Date(t).toISOString(),
+      result, durationSec: ri(r,150,300), knockout:r()<0.25,
+      ink, enemyInk, award, players
+    });
+    t -= (1000*60*ri(r,40,300));
+  }
+  battles.sort((a,b)=>new Date(b.playedAt)-new Date(a.playedAt));
+
+  // salmon
+  const salmon=[];
+  let st = now - 1000*60*ri(rng,60,240);
+  for(let i=0;i<11;i++){
+    const r=rng;
+    const tr=r();
+    const type = tr<0.68 ? '通常バイト' : (tr<0.88 ? 'BIG RUN' : 'バチコン');
+    const stage = type==='通常バイト' ? pick(r,SALMON_STAGES.slice(0,4)) : pick(r,SALMON_STAGES);
+    const special = pick(r,SALMON_SPECIALS);
+    const cleared = r()<0.65;
+    const totalWaves = type==='通常バイト' ? 3 : 5;
+    const failWave = cleared ? totalWaves : ri(r,1,Math.min(3,totalWaves));
+    const playedWaves = cleared ? totalWaves : failWave;
+    const suit = pick(r,SALMON_SUITS);
+    const runPlayers = [
+      {id:'me', isMe:true, name:ME.name, title:ME.title, plate:ME.plate, badges:ME.badges, h:ME.h,
+        weapon:pick(r,WEAPONS).name, special, suit},
+      ...roster.slice().sort(()=>r()-0.5).slice(0,3).map(o=>({
+        id:o.id, isMe:false, name:o.name, title:o.title, plate:o.plate, badges:o.badges, h:o.h,
+        weapon:pick(r,WEAPONS).name, special:pick(r,SALMON_SPECIALS), suit:pick(r,SALMON_SUITS)
+      }))
+    ];
+    const waves=[];
+    for(let w=0; w<playedWaves; w++){
+      const quota = 15 + w*5 + ri(r,0,5);
+      const isLastFail = (!cleared && w===playedWaves-1);
+      const delivered = isLastFail ? Math.max(0, quota - ri(r,1,8)) : quota + ri(r,0,16);
+      waves.push({
+        index:w+1, quota, delivered,
+        water: pick(r,SALMON_WATERS),
+        event: w===0 ? 'なし' : pick(r,SALMON_EVENTS),
+        cleared: !isLastFail,
+        players: runPlayers.map(p=>({
+          id:p.id, isMe:p.isMe, name:p.name, title:p.title, plate:p.plate, badges:p.badges, h:p.h,
+          weapon:p.weapon, special:p.special, suit:p.suit,
+          stats:{
+            gold: p.isMe ? Math.round(delivered/ (runPlayers.length-0.5)) + ri(r,0,3) : ri(r,0,14),
+            red: ri(r,4,22),
+            rescue: ri(r,0,4),
+            death: ri(r,0,4),
+            boss: ri(r,0,7)
+          }
+        }))
+      });
+    }
+    salmon.push({
+      id:'s'+String(i).padStart(2,'0'), type, stage, special,
+      playedAt:new Date(st).toISOString(),
+      cleared, waves
+    });
+    st -= (1000*60*60*ri(r,5,26));
+  }
+  salmon.sort((a,b)=>new Date(b.playedAt)-new Date(a.playedAt));
+
+  // friends
+  const statuses = ['playing','playing','online','offline','offline','offline','offline','offline','offline'];
+  const friends = roster.slice(0,9).map((o,idx)=>({
+    id:o.id, name:o.name, title:o.title, h:o.h,
+    status: statuses[idx],
+    activity: statuses[idx]==='playing' ? {mode:pick(rng,MODES), rule:pick(rng,[...RULES,'ナワバリバトル']), stage:pick(rng,STAGES_B)} : null,
+    lastOnline: statuses[idx]==='offline' ? new Date(now - 1000*60*60*ri(rng,2,200)).toISOString() : null
+  }));
+  const rank = {playing:0, online:1, offline:2};
+  friends.sort((a,b)=>rank[a.status]-rank[b.status]);
+
+  return {
+    profile: Object.assign({}, ME, {lastUpdated:new Date(now).toISOString()}),
+    friends, battles, salmon
+  };
+}
+
+/* ---------------- persistence ---------------- */
+let dbp=null;
+function openIDB(){
+  return new Promise((res,rej)=>{
+    if(!('indexedDB' in window)) return rej(new Error('no idb'));
+    const req = indexedDB.open('inkwidget3',1);
+    req.onupgradeneeded = ()=>{ const d=req.result; if(!d.objectStoreNames.contains('kv')) d.createObjectStore('kv'); };
+    req.onsuccess = ()=>res(req.result);
+    req.onerror = ()=>rej(req.error);
+  });
+}
+async function kvGet(key){
+  try{
+    if(!dbp) dbp = await openIDB();
+    return await new Promise((res,rej)=>{
+      const tx=dbp.transaction('kv','readonly');
+      const r=tx.objectStore('kv').get(key);
+      r.onsuccess=()=>res(r.result===undefined?null:r.result);
+      r.onerror=()=>rej(r.error);
+    });
+  }catch(e){
+    try{ const v=localStorage.getItem('iw3:'+key); return v?JSON.parse(v):null; }catch(_){ return null; }
+  }
+}
+async function kvSet(key,val){
+  try{
+    if(!dbp) dbp = await openIDB();
+    await new Promise((res,rej)=>{
+      const tx=dbp.transaction('kv','readwrite');
+      tx.objectStore('kv').put(val,key);
+      tx.oncomplete=()=>res(); tx.onerror=()=>rej(tx.error);
+    });
+  }catch(e){
+    try{ localStorage.setItem('iw3:'+key, JSON.stringify(val)); }catch(_){}
+  }
+}
+
+/* ---------------- app state ---------------- */
+const S = {
+  ready:false,
+  profile:null, friends:[], battles:[], salmon:[],
+  lastUpdated:null, linked:false,
+  settings:{theme:'system', compact:false, anim:true},
+  ui:{
+    tab:'player', stack:[], scroll:{}, analysisMode:'battle',
+    filters:{
+      battle:{type:[],rule:[],stage:[],weapon:[]},
+      salmon:{type:[],stage:[],special:[]},
+      ba:{period:'all', mode:[], rule:[], stage:[], weapon:[], award:'any', ink:[]},
+      sa:{period:'all', type:[], stage:[], special:[]}
+    }
+  }
+};
+
+const FILTER_DEFS = {
+  battle:[
+    {group:'type', label:'バトルの種類', options:MODES},
+    {group:'rule', label:'ルール', options:[...RULES,'ナワバリバトル']},
+    {group:'stage', label:'ステージ', options:STAGES_B},
+    {group:'weapon', label:'ブキ', options:WEAPONS.map(w=>w.name)}
+  ],
+  salmon:[
+    {group:'type', label:'バイトの種類', options:SALMON_TYPES},
+    {group:'stage', label:'ステージ', options:SALMON_STAGES},
+    {group:'special', label:'スペシャル', options:SALMON_SPECIALS}
+  ],
+  ba:[
+    {group:'period', label:'期間', single:true, options:[['all','すべて'],['7','過去7日'],['30','過去30日']]},
+    {group:'mode', label:'モード', options:MODES},
+    {group:'rule', label:'ルール', options:[...RULES,'ナワバリバトル']},
+    {group:'stage', label:'ステージ', options:STAGES_B},
+    {group:'weapon', label:'ブキ', options:WEAPONS.map(w=>w.name)},
+    {group:'award', label:'表彰', single:true, options:[['any','すべて'],['yes','表彰あり'],['no','表彰なし']]},
+    {group:'ink', label:'インク色', options:INKS.map(i=>i.name)}
+  ],
+  sa:[
+    {group:'period', label:'期間', single:true, options:[['all','すべて'],['7','過去7日'],['30','過去30日']]},
+    {group:'type', label:'バイトの種類', options:SALMON_TYPES},
+    {group:'stage', label:'ステージ', options:SALMON_STAGES},
+    {group:'special', label:'スペシャル', options:SALMON_SPECIALS}
+  ]
+};
+
+/* ---------------- filter helpers ---------------- */
+function activeCount(key){
+  const f = S.ui.filters[key]; const defs = FILTER_DEFS[key]; let n=0;
+  defs.forEach(d=>{
+    if(d.single){ const def = d.options[0][0]; if(f[d.group] && f[d.group]!==def) n++; }
+    else if(Array.isArray(f[d.group]) && f[d.group].length) n++;
+  });
+  return n;
+}
+function matchBattle(b, f){
+  if(f.type.length && !f.type.includes(b.type)) return false;
+  if(f.rule.length && !f.rule.includes(b.rule)) return false;
+  if(f.stage.length && !f.stage.includes(b.stage)) return false;
+  if(f.weapon.length && !f.weapon.includes(b.players.find(p=>p.isMe).weapon)) return false;
+  return true;
+}
+function matchSalmon(r, f){
+  if(f.type.length && !f.type.includes(r.type)) return false;
+  if(f.stage.length && !f.stage.includes(r.stage)) return false;
+  if(f.special.length && !f.special.includes(r.special)) return false;
+  return true;
+}
+function filteredBattles(){ return S.battles.filter(b=>matchBattle(b, S.ui.filters.battle)); }
+function filteredSalmon(){ return S.salmon.filter(r=>matchSalmon(r, S.ui.filters.salmon)); }
+function periodCutoff(p){
+  if(p==='7') return Date.now()-7*86400000;
+  if(p==='30') return Date.now()-30*86400000;
+  return 0;
+}
+
+/* ---------------- render helpers ---------------- */
+function avatar(name, h, size){
+  return `<div class="avatar av-${size}" style="--h:${h}" aria-hidden="true">${esc(name.slice(0,1))}</div>`;
+}
+function resultOf(b){ return b.result==='win' ? 'win' : 'lose'; }
+
+/* ---------------- header & router ---------------- */
+function setHeader(opts){
+  const back=document.getElementById('hdr-back');
+  const title=document.getElementById('hdr-title');
+  const older=document.getElementById('hdr-older');
+  const newer=document.getElementById('hdr-newer');
+  const refresh=document.getElementById('btn-refresh');
+  const gear=document.getElementById('btn-settings');
+  back.hidden=!opts.back;
+  title.textContent=opts.title||'';
+  older.hidden=!opts.older; newer.hidden=!opts.newer;
+  refresh.hidden=!!opts.detail;
+  gear.hidden=!!opts.detail;
+  older.disabled=!!opts.olderDisabled;
+  newer.disabled=!!opts.newerDisabled;
+  if(opts.older) older.innerHTML=IC.chevL;
+  if(opts.newer) newer.innerHTML=IC.chevR;
+  if(opts.onOlder) older.dataset.act=opts.onOlder;
+  if(opts.onNewer) newer.dataset.act=opts.onNewer;
+  if(!opts.older) delete older.dataset.act;
+  if(!opts.newer) delete newer.dataset.act;
+  document.getElementById('tabbar').style.display = opts.detail ? 'none' : '';
+  document.getElementById('view').classList.toggle('detail', !!opts.detail);
+}
+
+function viewKey(){
+  const top=S.ui.stack[S.ui.stack.length-1];
+  if(!top) return 'tab:'+S.ui.tab;
+  return 'v:'+top.name+':'+(top.id||'')+':'+(top.ctx||'');
+}
+function currentScroll(){ return window.scrollY||window.pageYOffset||0; }
+function pushView(view){
+  S.ui.scroll[viewKey()]=currentScroll();
+  S.ui.stack.push(view);
+  render();
+  window.scrollTo(0,0);
+}
+function popView(){
+  if(!S.ui.stack.length) return;
+  S.ui.stack.pop();
+  render();
+  const k=viewKey();
+  requestAnimationFrame(()=>window.scrollTo(0, S.ui.scroll[k]||0));
+}
+function switchTab(tab){
+  if(!TABS.includes(tab)) return;
+  S.ui.scroll[viewKey()]=currentScroll();
+  S.ui.stack=[];
+  S.ui.tab=tab;
+  kvSet('lastTab', tab);
+  render();
+  window.scrollTo(0, S.ui.scroll['tab:'+tab]||0);
+}
+
+/* ---------------- rendering: tabs ---------------- */
+function renderTabbar(){
+  const bar=document.getElementById('tabbar');
+  bar.innerHTML = TABS.map(t=>`<button class="tab-btn ${S.ui.tab===t?'on':''}" data-act="tab:${t}" aria-label="${TAB_LABEL[t]}">
+    <span class="tab-ic">${IC[t]}</span><span>${TAB_LABEL[t]}</span></button>`).join('');
+}
+
+function renderPlayerTab(){
+  const p=S.profile;
+  let html='';
+  if(!p){
+    html += `<div class="card empty"><b>プロフィールがまだありません</b>保存データが削除されています。手動更新またはサンプルデータの再読み込みで表示できます。
+      <div><button class="btn" data-act="reseed">サンプルデータを再読み込み</button></div></div>`;
+  }else{
+    html += `<div class="card profile-card" data-act="profile" role="button" tabindex="0">
+      ${avatar(p.name,p.h||24,64)}
+      <div class="grow">
+        <div class="profile-title">${esc(p.title)}</div>
+        <div class="profile-name ellipsis">${esc(p.name)}</div>
+        <div style="margin-top:4px"><span class="plate">${esc(p.plate)}</span></div>
+        <div class="badge-row">${(p.badges||[]).map(b=>`<span class="badge">${esc(b)}</span>`).join('')}</div>
+      </div>
+      <span class="chev">${IC.chevR}</span>
+    </div>
+    <div class="small muted" style="margin:8px 4px 0">最終更新: ${S.lastUpdated?fmtDT(S.lastUpdated):'未更新'}</div>`;
+  }
+
+  const friends=S.friends||[];
+  const onlineCount=friends.filter(f=>f.status!=='offline').length;
+  html += `<div class="section-head"><h2>フレンド</h2><span class="muted small">${friends.length?`オンライン ${onlineCount} / ${friends.length}人`:''}</span></div>`;
+  if(!friends.length){
+    html += `<div class="card empty"><b>フレンドがいません</b></div>`;
+  }else{
+    html += `<div class="card" style="padding:6px 10px">`;
+    friends.forEach(f=>{
+      let sub='';
+      if(f.status==='playing'){
+        sub = `<span class="dot-status st-playing"></span><span class="ellipsis">プレイ中 · ${esc(f.activity.mode)} · ${esc(f.activity.rule)} · ${esc(f.activity.stage)}</span>`;
+      }else if(f.status==='online'){
+        sub = `<span class="dot-status st-online"></span><span>オンライン</span>`;
+      }else{
+        sub = `<span class="dot-status st-offline"></span><span>オフライン${f.lastOnline?' · 最終オンライン '+relTime(new Date(f.lastOnline).getTime()):''}</span>`;
+      }
+      html += `<div class="list-row" style="cursor:default">
+        ${avatar(f.name,f.h,44)}
+        <div class="grow">
+          <div class="fname ellipsis">${esc(f.name)}</div>
+          <div class="fsub">${sub}</div>
+        </div>
+      </div>`;
+    });
+    html += `</div>`;
+  }
+  setHeader({title:TAB_LABEL.player});
+  document.getElementById('view').innerHTML=html;
+}
+
+function renderBattleTab(){
+  const list=filteredBattles();
+  const f=S.ui.filters.battle;
+  const n=activeCount('battle');
+  let html = filterBar('battle', [
+    {group:'type', label:'種類'},{group:'rule', label:'ルール'},{group:'stage', label:'ステージ'},{group:'weapon', label:'ブキ'}
+  ]);
+  html += `<div class="small muted" style="margin:0 2px 6px">${list.length}件のバトル</div>`;
+  if(!list.length){
+    html += `<div class="card empty"><b>バトルがありません</b>${n?'フィルター条件を変えてください。':'サンプルデータを再読み込みできます。'}${n?'':'<div><button class="btn" data-act="reseed">サンプルデータを再読み込み</button></div>'}</div>`;
+  }else{
+    const groups={};
+    list.forEach(b=>{ const k=dayKey(new Date(b.playedAt).getTime()); (groups[k]=groups[k]||[]).push(b); });
+    Object.keys(groups).forEach(day=>{
+      html += `<div class="day-head">${fmtDay(new Date(groups[day][0].playedAt).getTime())}</div>`;
+      groups[day].forEach(b=>{
+        const me=b.players.find(p=>p.isMe);
+        const win=b.result==='win';
+        html += `<div class="bcard" data-act="battle:${b.id}" role="button" tabindex="0">
+          <div class="bstripe" style="background:${win?'var(--win)':'var(--lose)'}"></div>
+          <div class="bmain">
+            <div class="btop"><span class="res ${win?'win':'lose'}">${win?'WIN':'LOSE'}</span><span class="muted tiny">${fmtTime(new Date(b.playedAt).getTime())}</span></div>
+            <div class="bname">${esc(b.rule)} <span class="muted">·</span> ${esc(b.stage)}</div>
+            <div class="bmeta">${esc(b.type)} · ${esc(me.weapon)}</div>
+            <div class="bmeta">キル/デス ${me.stats.kill}/${me.stats.death} · 塗り ${me.stats.turf}pt</div>
+            ${b.award?`<div class="award">${esc(b.award)}</div>`:''}
+          </div>
+        </div>`;
+      });
+    });
+  }
+  setHeader({title:TAB_LABEL.battle});
+  document.getElementById('view').innerHTML=html;
+}
+
+function filterBar(key, groups){
+  const f=S.ui.filters[key]; const n=activeCount(key);
+  let html=`<div class="filterbar">
+    <button class="filter-btn ${n?'on':''}" data-act="open-filter:${key}">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+      フィルター${n?`<span class="dot">${n}</span>`:''}
+    </button>`;
+  groups.forEach(g=>{
+    const c = Array.isArray(f[g.group]) ? f[g.group].length : (f[g.group] && f[g.group]!=='all' && f[g.group]!=='any' ? 1 : 0);
+    if(c) html += `<button class="filter-btn on" data-act="open-filter:${key}">${g.label} ${c}</button>`;
+  });
+  if(n) html += `<button class="filter-btn" data-act="clear-filter:${key}">クリア</button>`;
+  html += `</div>`;
+  return html;
+}
+
+function renderSalmonTab(){
+  const list=filteredSalmon();
+  const n=activeCount('salmon');
+  let html = filterBar('salmon', [{group:'type',label:'種類'},{group:'stage',label:'ステージ'},{group:'special',label:'スペシャル'}]);
+  html += `<div class="small muted" style="margin:0 2px 6px">${list.length}件のバイト</div>`;
+  if(!list.length){
+    html += `<div class="card empty"><b>バイト記録がありません</b>${n?'フィルター条件を変えてください。':'サンプルデータを再読み込みできます。'}${n?'':'<div><button class="btn" data-act="reseed">サンプルデータを再読み込み</button></div>'}</div>`;
+  }else{
+    const groups={};
+    list.forEach(r=>{ const k=dayKey(new Date(r.playedAt).getTime()); (groups[k]=groups[k]||[]).push(r); });
+    Object.keys(groups).forEach(day=>{
+      html += `<div class="day-head">${fmtDay(new Date(groups[day][0].playedAt).getTime())}</div>`;
+      groups[day].forEach(r=>{
+        const total= r.waves.reduce((s,w)=>s+w.delivered,0);
+        html += `<div class="bcard" data-act="salmon:${r.id}" role="button" tabindex="0">
+          <div class="bstripe" style="background:${r.cleared?'var(--win)':'var(--lose)'}"></div>
+          <div class="bmain">
+            <div class="btop"><span class="res ${r.cleared?'win':'lose'}">${r.cleared?'成功':'失敗'}</span><span class="muted tiny">${fmtTime(new Date(r.playedAt).getTime())}</span></div>
+            <div class="bname">${esc(r.stage)}</div>
+            <div class="bmeta">${esc(r.type)} · ${r.waves.length}WAVE · 納品 ${total}</div>
+            <div class="bmeta">スペシャル: ${esc(SALMON_SPECIALS.includes(r.special)?r.special:r.special)}</div>
+          </div>
+        </div>`;
+      });
+    });
+  }
+  setHeader({title:TAB_LABEL.salmon});
+  document.getElementById('view').innerHTML=html;
+}
+
+function renderAnalysisTab(){
+  let html = `<div class="segmented">
+    <button class="${S.ui.analysisMode==='battle'?'on':''}" data-act="analysis-mode:battle">バトル</button>
+    <button class="${S.ui.analysisMode==='salmon'?'on':''}" data-act="analysis-mode:salmon">サーモンラン</button>
+  </div>`;
+  if(S.ui.analysisMode==='battle'){
+    html += filterBar('ba', [{group:'mode',label:'モード'},{group:'rule',label:'ルール'},{group:'stage',label:'ステージ'},{group:'weapon',label:'ブキ'},{group:'ink',label:'インク色'}]);
+    const f=S.ui.filters.ba; const cutoff=periodCutoff(f.period);
+    const list=S.battles.filter(b=>{
+      const ts=new Date(b.playedAt).getTime();
+      if(ts<cutoff) return false;
+      const me=b.players.find(p=>p.isMe);
+      if(f.mode.length && !f.mode.includes(b.type)) return false;
+      if(f.rule.length && !f.rule.includes(b.rule)) return false;
+      if(f.stage.length && !f.stage.includes(b.stage)) return false;
+      if(f.weapon.length && !f.weapon.includes(me.weapon)) return false;
+      if(f.award==='yes' && !b.award) return false;
+      if(f.award==='no' && b.award) return false;
+      if(f.ink.length && !f.ink.includes(b.ink.name)) return false;
+      return true;
+    });
+    if(!list.length){
+      html += `<div class="card empty" style="margin-top:12px"><b>条件に合うバトルがありません</b>フィルターを変えてください。</div>`;
+    }else{
+      const n=list.length;
+      const wins=list.filter(b=>b.result==='win').length;
+      const rate=Math.round(wins/n*100);
+      const avg=(fn)=>list.reduce((s,b)=>s+fn(b),0)/n;
+      const avgK=avg(b=>b.players.find(p=>p.isMe).stats.kill);
+      const avgD=avg(b=>b.players.find(p=>p.isMe).stats.death);
+      const avgS=avg(b=>b.players.find(p=>p.isMe).stats.special);
+      const avgT=avg(b=>b.players.find(p=>p.isMe).stats.turf);
+      const awards=list.filter(b=>b.award).length;
+      html += `<div class="card" style="margin-top:12px">
+        ${ring(rate,'勝率')}
+        <div class="small muted" style="text-align:center;margin-bottom:12px">${wins}勝 ${n-wins}敗 / 全${n}バトル${awards?` · 表彰 ${awards}回`:''}</div>
+        <div class="stat-grid">
+          ${statCard(IC.kill, avgK.toFixed(1), '平均キル')}
+          ${statCard(IC.death, avgD.toFixed(1), '平均デス')}
+          ${statCard(IC.special, avgS.toFixed(1), '平均スペシャル')}
+          ${statCard(IC.turf, Math.round(avgT), '平均塗りpt')}
+        </div>
+      </div>
+      ${groupWinCard('ルール別 勝率', list, b=>b.rule)}
+      ${groupWinCard('ステージ別 勝率', list, b=>b.stage)}
+      ${groupWinCard('ブキ別 勝率', list, b=>b.players.find(p=>p.isMe).weapon)}`;
+    }
+  }else{
+    html += filterBar('sa', [{group:'type',label:'バイトの種類'},{group:'stage',label:'ステージ'},{group:'special',label:'スペシャル'}]);
+    const f=S.ui.filters.sa; const cutoff=periodCutoff(f.period);
+    const list=S.salmon.filter(r=>{
+      const ts=new Date(r.playedAt).getTime();
+      if(ts<cutoff) return false;
+      if(f.type.length && !f.type.includes(r.type)) return false;
+      if(f.stage.length && !f.stage.includes(r.stage)) return false;
+      if(f.special.length && !f.special.includes(r.special)) return false;
+      return true;
+    });
+    if(!list.length){
+      html += `<div class="card empty" style="margin-top:12px"><b>条件に合うバイトがありません</b>フィルターを変えてください。</div>`;
+    }else{
+      const n=list.length;
+      const cleared=list.filter(r=>r.cleared).length;
+      const rate=Math.round(cleared/n*100);
+      const agg=(key)=>{
+        let sum=0, cnt=0;
+        list.forEach(r=>r.waves.forEach(w=>w.players.forEach(p=>{ if(p.isMe){ sum+=p.stats[key]; cnt++; } })));
+        return cnt?sum/cnt:0;
+      };
+      const goldTotals=list.map(r=>r.waves.reduce((s,w)=>s+(w.players.find(p=>p.isMe)?.stats.gold||0),0));
+      const avgGold=goldTotals.reduce((a,b)=>a+b,0)/n;
+      html += `<div class="card" style="margin-top:12px">
+        ${ring(rate,'成功率')}
+        <div class="small muted" style="text-align:center;margin-bottom:12px">${cleared}回成功 / 全${n}バイト</div>
+        <div class="stat-grid two">
+          ${statCard(IC.gold, Math.round(avgGold), '平均金イクラ')}
+          ${statCard(IC.turf, agg('red').toFixed(1), '平均赤イクラ')}
+          ${statCard(IC.rescue, agg('rescue').toFixed(1), '平均救助数')}
+          ${statCard(IC.death, agg('death').toFixed(1), '平均デス数')}
+        </div>
+      </div>
+      ${groupSuccessCard('ステージ別 成功率', list, r=>r.stage)}
+      ${groupSuccessCard('バイト種類別 成功率', list, r=>r.type)}`;
+    }
+  }
+  setHeader({title:TAB_LABEL.analysis});
+  document.getElementById('view').innerHTML=html;
+}
+
+function ring(pct,label){
+  return `<div class="ring-wrap"><div class="ring" style="--p:${pct}"><div class="ring-in"><b>${pct}%</b><span>${label}</span></div></div></div>`;
+}
+function statCard(icon, val, label){
+  return `<div class="stat-card"><div class="stat-ic">${icon}</div><div class="sv">${esc(val)}</div><div class="sl">${esc(label)}</div></div>`;
+}
+function groupWinCard(title, list, keyFn){
+  const map={};
+  list.forEach(b=>{ const k=keyFn(b); (map[k]=map[k]||{w:0,n:0}); map[k].n++; if(b.result==='win') map[k].w++; });
+  const rows=Object.keys(map).map(k=>{
+    const rate=map[k].w/map[k].n;
+    const color = rate>=0.6 ? 'var(--win)' : (rate>=0.4 ? 'var(--accent)' : 'var(--danger)');
+    return `<div class="bar-row"><div class="bar-label" title="${esc(k)}">${esc(k)}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${Math.round(rate*100)}%;background:${color}"></div></div>
+      <div class="bar-val">${Math.round(rate*100)}% <span class="tiny">(${map[k].n})</span></div></div>`;
+  }).join('');
+  return `<div class="card" style="margin-top:12px"><h3>${esc(title)}</h3>${rows}</div>`;
+}
+function groupSuccessCard(title, list, keyFn){
+  const map={};
+  list.forEach(r=>{ const k=keyFn(r); (map[k]=map[k]||{c:0,n:0}); map[k].n++; if(r.cleared) map[k].c++; });
+  const rows=Object.keys(map).map(k=>{
+    const rate=map[k].c/map[k].n;
+    const color = rate>=0.6 ? 'var(--win)' : (rate>=0.4 ? 'var(--accent)' : 'var(--danger)');
+    return `<div class="bar-row"><div class="bar-label" title="${esc(k)}">${esc(k)}</div>
+      <div class="bar-track"><div class="bar-fill" style="width:${Math.round(rate*100)}%;background:${color}"></div></div>
+      <div class="bar-val">${Math.round(rate*100)}% <span class="tiny">(${map[k].n})</span></div></div>`;
+  }).join('');
+  return `<div class="card" style="margin-top:12px"><h3>${esc(title)}</h3>${rows}</div>`;
+}
+
+/* ---------------- rendering: details ---------------- */
+function renderBattleDetail(id){
+  const b=S.battles.find(x=>x.id===id);
+  if(!b){ setHeader({title:'バトル詳細', back:true}); document.getElementById('view').innerHTML=`<div class="card empty"><b>バトルが見つかりません</b></div>`; return; }
+  const sorted=S.battles.slice().sort((a,b2)=>new Date(a.playedAt)-new Date(b2.playedAt));
+  const idx=sorted.findIndex(x=>x.id===id);
+  const older=idx>0?sorted[idx-1]:null;
+  const newer=idx<sorted.length-1?sorted[idx+1]:null;
+  const win=b.result==='win';
+  const me=b.players.find(p=>p.isMe);
+  const myTeam=b.players.filter(p=>p.team==='alpha');
+  const enemyTeam=b.players.filter(p=>p.team==='bravo');
+  const grams = win ? 'linear-gradient(135deg,#ff8a2b,#e14b16)' : 'linear-gradient(135deg,#5c6b85,#3b465c)';
+  const mins=Math.floor(b.durationSec/60), secs=b.durationSec%60;
+
+  let html = `<div class="hero" style="background:${grams}">
+    <div class="h-sub">${esc(b.type)}</div>
+    <div class="h-main">${esc(b.rule)}</div>
+    <div class="h-tags"><span class="tag">${esc(b.stage)}</span><span class="tag">${win?'WIN':'LOSE'}</span>${b.knockout?'<span class="tag">ノックアウト</span>':''}<span class="tag">インク: ${esc(b.ink.name)}</span></div>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <h3>バトル情報</h3>
+    <div class="kv">
+      <div><span class="k">日時</span><span class="v">${fmtDT(new Date(b.playedAt).getTime())}</span></div>
+      <div><span class="k">プレイ時間</span><span class="v">${mins}分${secs}秒</span></div>
+      <div><span class="k">ステージ</span><span class="v">${esc(b.stage)}</span></div>
+      <div><span class="k">ルール</span><span class="v">${esc(b.rule)}</span></div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <h3>自分の成績</h3>
+    <div class="stat-grid">
+      ${statCard(IC.kill, me.stats.kill, 'キル')}
+      ${statCard(IC.death, me.stats.death, 'デス')}
+      ${statCard(IC.special, me.stats.special, 'スペシャル')}
+      ${statCard(IC.turf, me.stats.turf, '塗りpt')}
+    </div>
+  </div>`;
+  if(b.award){
+    html += `<div class="card" style="margin-top:12px"><h3>表彰</h3><span class="award" style="font-size:12px;padding:4px 10px">${esc(b.award)}</span></div>`;
+  }
+  html += `<div class="card" style="margin-top:12px">
+    <div class="team-title"><span class="team-bar" style="background:${b.ink.color}"></span>自分側チーム</div>
+    ${myTeam.map(p=>playerRow(p,'battle',b.id)).join('')}
+    <div class="team-title"><span class="team-bar" style="background:${b.enemyInk.color}"></span>相手チーム</div>
+    ${enemyTeam.map(p=>playerRow(p,'battle',b.id)).join('')}
+  </div>`;
+  setHeader({
+    title:fmtMDHM(new Date(b.playedAt).getTime()), back:true, detail:true,
+    older:true, newer:true, olderDisabled:!older, newerDisabled:!newer,
+    onOlder: older?('older:'+b.id):undefined, onNewer: newer?('newer:'+b.id):undefined
+  });
+  document.getElementById('view').innerHTML=html;
+}
+function playerRow(p, ctx, ctxId){
+  return `<div class="list-row" data-act="player-${ctx}:${ctxId}:${p.id}" role="button" tabindex="0">
+    ${avatar(p.name,p.h,44)}
+    <div class="grow">
+      <div class="ptitle ellipsis">${esc(p.title)}</div>
+      <div class="fname ellipsis">${esc(p.name)}${p.isMe?' <span class="tiny muted">(自分)</span>':''}</div>
+      <div class="prow-stats ellipsis">${esc(p.weapon)} · ${p.stats.kill}/${p.stats.death}/${p.stats.special} · ${p.stats.turf}pt</div>
+    </div>
+    <span class="chev">${IC.chevR}</span>
+  </div>`;
+}
+
+function renderSalmonDetail(id){
+  const r=S.salmon.find(x=>x.id===id);
+  if(!r){ setHeader({title:'バイト詳細', back:true, detail:true}); document.getElementById('view').innerHTML=`<div class="card empty"><b>バイトが見つかりません</b></div>`; return; }
+  const total=r.waves.reduce((s,w)=>s+w.delivered,0);
+  const grams = r.cleared ? 'linear-gradient(135deg,#ff9f2b,#f0641a)' : 'linear-gradient(135deg,#5c6b85,#3b465c)';
+  let html = `<div class="hero" style="background:${grams}">
+    <div class="h-sub">${esc(r.type)}</div>
+    <div class="h-main">${esc(r.stage)}</div>
+    <div class="h-tags"><span class="tag">${r.cleared?'成功':'失敗'}</span><span class="tag">${r.waves.length}WAVE</span><span class="tag">スペシャル: ${esc(r.special)}</span><span class="tag">納品合計 ${total}</span></div>
+  </div>
+  <div class="small muted" style="margin:10px 4px 6px">${fmtDT(new Date(r.playedAt).getTime())}</div>`;
+  r.waves.forEach(w=>{
+    html += `<div class="card wave-card" style="margin-top:10px">
+      <div class="wave-top">
+        <div><b>WAVE ${w.index}</b></div>
+        <div class="${w.cleared?'wave-ok':'wave-ng'}">${w.cleared?'突破':'失敗'}</div>
+      </div>
+      <div class="kv" style="grid-template-columns:repeat(4,1fr);gap:6px">
+        <div><span class="k">ノルマ</span><span class="v">${w.quota}</span></div>
+        <div><span class="k">納品数</span><span class="v">${w.delivered}</span></div>
+        <div><span class="k">水位</span><span class="v">${esc(w.water)}</span></div>
+        <div><span class="k">特殊WAVE</span><span class="v">${esc(w.event)}</span></div>
+      </div>
+      <div class="wave-players">
+        ${w.players.map(p=>`<div class="list-row" data-act="player-salmon:${r.id}:${p.id}" role="button" tabindex="0">
+          ${avatar(p.name,p.h,44)}
+          <div class="grow">
+            <div class="ptitle ellipsis">${esc(p.title)}</div>
+            <div class="fname ellipsis">${esc(p.name)}${p.isMe?' <span class="tiny muted">(自分)</span>':''}</div>
+            <div class="prow-stats ellipsis">${esc(p.weapon)} · 金イクラ ${p.stats.gold} · 救助 ${p.stats.rescue}</div>
+          </div>
+          <span class="chev">${IC.chevR}</span>
+        </div>`).join('')}
+      </div>
+    </div>`;
+  });
+  setHeader({title:fmtMDHM(new Date(r.playedAt).getTime()), back:true, detail:true});
+  document.getElementById('view').innerHTML=html;
+}
+
+function renderPlayerDetail(ctx, ctxId, pid){
+  let ident=null, stats=null, ctxLabel='';
+  if(ctx==='battle'){
+    const b=S.battles.find(x=>x.id===ctxId);
+    if(b){
+      const p=b.players.find(x=>x.id===pid);
+      if(p){ ident=p; stats=[
+        [IC.kill,p.stats.kill,'キル'],[IC.death,p.stats.death,'デス'],
+        [IC.special,p.stats.special,'スペシャル'],[IC.turf,p.stats.turf,'塗りポイント']
+      ]; ctxLabel='このバトルの成績'; }
+    }
+  }else{
+    const r=S.salmon.find(x=>x.id===ctxId);
+    if(r){
+      const agg={gold:0,red:0,rescue:0,death:0,boss:0};
+      r.waves.forEach(w=>{ const p=w.players.find(x=>x.id===pid); if(p){ ident=p; for(const k in agg) agg[k]+=p.stats[k]||0; } });
+      if(ident){ stats=[
+        [IC.gold,agg.gold,'金イクラ'],[IC.turf,agg.red,'赤イクラ'],
+        [IC.rescue,agg.rescue,'救助数'],[IC.death,agg.death,'デス数'],
+        [IC.boss,agg.boss,'オオモノ撃破数']
+      ]; ctxLabel='このバイトの成績'; }
+    }
+  }
+  if(!ident){
+    setHeader({title:'プレイヤー詳細', back:true, detail:true});
+    document.getElementById('view').innerHTML=`<div class="card empty"><b>プレイヤー情報が見つかりません</b></div>`; return;
+  }
+  const wp = WEAPONS.find(w=>w.name===ident.weapon);
+  let html = `<div class="card">
+    <div class="row">
+      ${avatar(ident.name,ident.h,64)}
+      <div class="grow">
+        <div class="profile-title">${esc(ident.title||'')}</div>
+        <div class="profile-name ellipsis">${esc(ident.name)}${ident.isMe?' <span class="small muted">(自分)</span>':''}</div>
+        <div style="margin-top:4px"><span class="plate">${esc(ident.plate||'プレート')}</span></div>
+      </div>
+    </div>
+    <div class="badge-row">${(ident.badges||[]).map(b=>`<span class="badge">${esc(b)}</span>`).join('')}</div>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <h3>ブキ</h3>
+    <div class="kv">
+      <div><span class="k">メインブキ</span><span class="v">${esc(ident.weapon)}</span></div>
+      <div><span class="k">${ident.special===''?'':'サブウェポン'}</span><span class="v">${esc(wp?wp.sub:(ident.sub||'-'))}</span></div>
+      <div><span class="k">スペシャルウェポン</span><span class="v">${esc(wp?wp.special:(ident.special||'-'))}</span></div>
+    </div>
+  </div>`;
+  if(ident.gear){
+    const slots=[['頭',ident.gear.head],['服',ident.gear.clothes],['靴',ident.gear.shoes]];
+    html += `<div class="card" style="margin-top:12px">
+      <h3>ギア</h3>
+      <div class="gear">
+        ${slots.map(([slot,g])=>`<div class="gear-item">
+          <div class="gear-ic" style="--h:${ident.h||24}">${slot}</div>
+          <div class="gear-name">${esc(g.name)}</div>
+          <div class="gear-powers">${g.powers.map(p=>esc(p)).join('<br>')}</div>
+        </div>`).join('')}
+      </div>
+    </div>`;
+  }
+  if(ctx==='salmon' && ident.suit){
+    html += `<div class="card" style="margin-top:12px">
+      <h3>つなぎ</h3>
+      <div class="row">
+        <div class="gear-ic" style="--h:${ident.suit.h}">${IC.salmon}</div>
+        <div><div class="gear-name">${esc(ident.suit.type)}</div><div class="small muted">現在のバイトで着用</div></div>
+      </div>
+    </div>`;
+  }
+  if(stats){
+    html += `<div class="card" style="margin-top:12px">
+      <h3>${ctxLabel}</h3>
+      <div class="stat-grid ${stats.length===5?'three':''}">
+        ${stats.map(([ic,v,l])=>statCard(ic,v,l)).join('')}
+      </div>
+    </div>`;
+  }
+  setHeader({title:ident.name, back:true, detail:true});
+  document.getElementById('view').innerHTML=html;
+}
+
+function renderProfileDetail(){
+  const p=S.profile;
+  if(!p){ setHeader({title:'プロフィール', back:true, detail:true}); document.getElementById('view').innerHTML=`<div class="card empty"><b>プロフィールがありません</b></div>`; return; }
+  const html = `<div class="card">
+    <div class="row">
+      ${avatar(p.name,p.h||24,64)}
+      <div class="grow">
+        <div class="profile-title">${esc(p.title)}</div>
+        <div class="profile-name ellipsis">${esc(p.name)}</div>
+        <div style="margin-top:4px"><span class="plate">${esc(p.plate)}</span></div>
+      </div>
+    </div>
+    <div class="badge-row">${(p.badges||[]).map(b=>`<span class="badge">${esc(b)}</span>`).join('')}</div>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <h3>基本情報</h3>
+    <div class="kv">
+      <div><span class="k">プレイヤー名</span><span class="v">${esc(p.name)}</span></div>
+      <div><span class="k">二つ名</span><span class="v">${esc(p.title)}</span></div>
+      <div><span class="k">プレート</span><span class="v">${esc(p.plate)}</span></div>
+      <div><span class="k">バッジ</span><span class="v">${esc((p.badges||[]).join(' / ')||'-')}</span></div>
+      <div><span class="k">最終更新日時</span><span class="v">${S.lastUpdated?fmtDT(S.lastUpdated):'未更新'}</span></div>
+    </div>
+  </div>`;
+  setHeader({title:p.name, back:true, detail:true});
+  document.getElementById('view').innerHTML=html;
+}
+
+/* ---------------- settings ---------------- */
+function renderSettings(){
+  const th=S.settings.theme;
+  let html = `<div class="set-section">
+    <h2>アカウント管理</h2>
+    <div class="card" style="padding:2px 2px">
+      <div class="set-item"><div><div class="si-label">Nintendo連携状態</div><div class="si-sub">${S.linked?'連携済み':'未連携（サンプルデータで表示中）'}</div></div></div>
+      <button class="set-item" data-act="login-info"><span class="si-label">Nintendo連携について</span><span class="chev">${IC.chevR}</span></button>
+      <button class="set-item" data-act="logout"><span class="si-label">ログアウト</span><span class="chev">${IC.chevR}</span></button>
+    </div>
+  </div>
+  <div class="set-section">
+    <h2>端末管理</h2>
+    <div class="card" style="padding:2px 2px">
+      <div class="set-item"><div><div class="si-label">この端末</div><div class="si-sub">PCブラウザ</div></div></div>
+      <div class="set-item"><div><div class="si-label">登録端末一覧・QRペアリング</div><div class="si-sub">サーバー接続後に利用できます</div></div></div>
+    </div>
+  </div>
+  <div class="set-section">
+    <h2>セキュリティ</h2>
+    <div class="card" style="padding:2px 2px">
+      <div class="set-item"><div><div class="si-label">アプリ専用パスワード</div><div class="si-sub">未設定（端末登録時に設定）</div></div></div>
+      <div class="set-item"><div><div class="si-label">現在端末のログアウト</div><div class="si-sub">セッションはサーバー接続後に有効</div></div></div>
+    </div>
+  </div>
+  <div class="set-section">
+    <h2>データ管理</h2>
+    <div class="card" style="padding:2px 2px">
+      <div class="set-item"><div><div class="si-label">最終更新日時</div><div class="si-sub">${S.lastUpdated?fmtDT(S.lastUpdated):'未更新'}</div></div></div>
+      <button class="set-item" data-act="refresh"><span class="si-label">手動更新</span><span class="chev">${IC.refresh}</span></button>
+      <button class="set-item" data-act="backup"><span class="si-label">バックアップを作成（JSON）</span><span class="chev">${IC.chevR}</span></button>
+      <button class="set-item" data-act="restore"><span class="si-label">バックアップから復元</span><span class="chev">${IC.chevR}</span></button>
+      <button class="set-item danger" data-act="delete-open"><span class="si-label">保存データ削除</span><span class="chev">${IC.chevR}</span></button>
+    </div>
+  </div>
+  <div class="set-section">
+    <h2>表示設定</h2>
+    <div class="card" style="padding:2px 2px">
+      <div class="theme-seg">
+        <button class="${th==='light'?'on':''}" data-act="theme:light">ライト</button>
+        <button class="${th==='dark'?'on':''}" data-act="theme:dark">ダーク</button>
+        <button class="${th==='system'?'on':''}" data-act="theme:system">端末設定</button>
+      </div>
+      <div class="set-item"><span class="si-label">コンパクト表示</span><button class="toggle ${S.settings.compact?'on':''}" data-act="toggle-compact" aria-label="コンパクト表示"></button></div>
+      <div class="set-item"><span class="si-label">アニメーション</span><button class="toggle ${S.settings.anim?'on':''}" data-act="toggle-anim" aria-label="アニメーション"></button></div>
+    </div>
+  </div>
+  <div class="set-section">
+    <h2>アプリ情報</h2>
+    <div class="card" style="padding:2px 2px">
+      <div class="set-item"><div><div class="si-label">アプリ名</div><div class="si-sub">イカウィジェット3再現アプリ</div></div></div>
+      <div class="set-item"><div><div class="si-label">バージョン</div><div class="si-sub">0.2.0（仕様書 v1.4 準拠・PWA対応）</div></div></div>
+      <button class="set-item" data-act="install"><span><span class="si-label">ホーム画面に追加</span><span class="si-sub" style="display:block">${S._canInstall?'この端末にアプリとして追加できます':'非対応ブラウザーではSafari等の共有メニューから追加できます'}</span></span><span class="chev">${IC.chevR}</span></button>
+      <div class="set-item"><div><div class="si-label">PWA</div><div class="si-sub">manifest / Service Worker 対応（オフライン閲覧可）</div></div></div>
+      <div class="set-item"><div><div class="si-label">利用中の外部サービス</div><div class="si-sub">なし（サンプルデータ動作モード・外部送信なし）</div></div></div>
+      <div class="set-item"><div><div class="si-label">OSSライセンス</div><div class="si-sub">追加ライブラリ未使用</div></div></div>
+    </div>
+  </div>
+  <div class="note" style="margin-top:14px">Nintendoアカウント連携・nxapi・Cloudflare Workers/D1 は仕様書の技術検証待ちのため、この版ではダミー表示に留めています。保存データはこの端末のブラウザー内（IndexedDB）にのみ保存され、オフラインでも閲覧できます。</div>`;
+  setHeader({title:'設定', back:true, detail:true});
+  document.getElementById('view').innerHTML=html;
+  document.getElementById('hdr-older').hidden=true;
+  document.getElementById('hdr-newer').hidden=true;
+}
+
+/* ---------------- sheets ---------------- */
+function openSheet(html){
+  const root=document.getElementById('sheet-root');
+  root.innerHTML=`<div class="sheet-backdrop" data-act="sheet-backdrop"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`;
+}
+function closeSheet(){ document.getElementById('sheet-root').innerHTML=''; }
+
+function openFilterSheet(key){
+  const defs=FILTER_DEFS[key]; const f=S.ui.filters[key];
+  let html=`<div class="sheet-head"><h3>フィルター</h3><button class="icon-btn" data-act="close-sheet" aria-label="閉じる">${IC.close}</button></div>`;
+  defs.forEach(d=>{
+    html += `<div class="sheet-section"><h4>${esc(d.label)}</h4><div class="chiprow">`;
+    d.options.forEach(opt=>{
+      const val = Array.isArray(opt)?opt[0]:opt;
+      const label = Array.isArray(opt)?opt[1]:opt;
+      let on=false;
+      if(d.single){ on = f[d.group]===val; }
+      else { on = Array.isArray(f[d.group]) && f[d.group].includes(val); }
+      html += `<button class="chip sm ${on?'on':''}" data-act="toggle-filter:${key}:${d.group}:${esc(val)}">${esc(label)}</button>`;
+    });
+    html += `</div></div>`;
+  });
+  html += `<div class="sheet-actions"><button class="btn ghost" data-act="clear-filter:${key}">条件をクリア</button><button class="btn primary" data-act="close-sheet">閉じる</button></div>`;
+  openSheet(html);
+}
+function refreshFilterSheet(){
+  const root=document.getElementById('sheet-root');
+  if(!root.innerHTML) return;
+  // re-render currently open filter sheet by re-invoking openFilterSheet if it matches
+  if(root.querySelector('[data-act^="toggle-filter:"]')){
+    const first=root.querySelector('[data-act^="toggle-filter:"]').dataset.act.split(':')[1];
+    openFilterSheet(first);
+  }
+}
+function toggleFilter(key, group, val){
+  const defs=FILTER_DEFS[key]; const d=defs.find(x=>x.group===group); const f=S.ui.filters[key];
+  if(!d) return;
+  if(d.single){ f[group]=val; }
+  else {
+    if(!Array.isArray(f[group])) f[group]=[];
+    const i=f[group].indexOf(val);
+    if(i>=0) f[group].splice(i,1); else f[group].push(val);
+  }
+  render(); refreshFilterSheet();
+}
+
+function openLoginSheet(){
+  const html = `<div class="sheet-head"><h3>Nintendo連携について</h3><button class="icon-btn" data-act="close-sheet" aria-label="閉じる">${IC.close}</button></div>
+  <div class="note" style="margin-bottom:10px">
+    Nintendoアカウントとの連携は、外部の認証補助サービス（nxapi公式公開認証補助APIを候補）を経由するため、仕様書 v1.4 の技術検証・利用登録・許可が完了するまで有効化できません。
+  </div>
+  <div class="note" style="margin-bottom:10px">
+    連携を開始する場合は、送信先・送信する情報の種類・目的・リスクを画面で説明し、あなたが「同意する」を選んだ場合のみ認証情報を送信します。同意しない場合は連携を開始しません。パスワードは保存しません。
+  </div>
+  <div class="chiprow" style="margin-bottom:12px">
+    <span class="chip sm">送信先: nxapi公式公開認証補助API（予定）</span>
+    <span class="chip sm">送信情報: id_token 等の一時認証情報</span>
+    <span class="chip sm">目的: SplatNet 3のデータ取得</span>
+  </div>
+  <div class="sheet-actions">
+    <button class="btn ghost" data-act="consent-no">同意しない</button>
+    <button class="btn primary" data-act="consent-yes">同意する</button>
+  </div>`;
+  openSheet(html);
+}
+
+function openDeleteSheet(){
+  const sel = S._delSel || {};
+  const items=[['profile','プロフィール'],['friends','フレンド'],['battles','バトル'],['salmon','サーモンラン'],['all','すべて']];
+  let html=`<div class="sheet-head"><h3>保存データ削除</h3><button class="icon-btn" data-act="close-sheet" aria-label="閉じる">${IC.close}</button></div>
+  <div class="note warn" style="margin-bottom:8px">削除するデータを選択してください。選択していないデータは残ります。アカウントごとの保存領域は維持されます。</div>`;
+  items.forEach(([v,l])=>{
+    const on = v==='all' ? sel.all : (sel.all || sel[v]);
+    html += `<button class="check-row" data-act="del-toggle:${v}"><span class="check-box ${on?'on':''}">${on?IC.check:''}</span><span>${l}</span></button>`;
+  });
+  html += `<div class="sheet-actions"><button class="btn ghost" data-act="close-sheet">キャンセル</button><button class="btn danger" data-act="del-confirm">削除する</button></div>`;
+  openSheet(html);
+}
+
+function openRestoreConfirm(obj){
+  const g=obj.groups||{};
+  const c=(x)=>Array.isArray(x)?x.length:(x?1:0);
+  const html=`<div class="sheet-head"><h3>バックアップの復元</h3><button class="icon-btn" data-act="close-sheet" aria-label="閉じる">${IC.close}</button></div>
+  <div class="note" style="margin-bottom:10px">
+    ファイル: ${esc(obj.filename||'バックアップ')}<br>
+    作成日時: ${obj.createdAt?esc(fmtDT(new Date(obj.createdAt).getTime())):'不明'}<br>
+    形式バージョン: ${esc(String(obj.version||'-'))}<br>
+    アカウント: ${esc((obj.account&&obj.account.name)||'不明')}<br>
+    対象: プロフィール ${c(g.profile)} 件 / フレンド ${c(g.friends)} 件 / バトル ${c(g.battles)} 件 / サーモンラン ${c(g.salmon)} 件
+  </div>
+  <div class="note" style="margin-bottom:10px">既存データと統合します。重複IDは作成せず、既存の既知値を不明値で上書きしません。復元後も現在の画面とアカウントを維持します。</div>
+  <div class="sheet-actions"><button class="btn ghost" data-act="close-sheet">キャンセル</button><button class="btn primary" data-act="restore-confirm">復元する</button></div>`;
+  openSheet(html);
+}
+
+/* ---------------- actions ---------------- */
+const DEFAULT_FILTERS = JSON.parse(JSON.stringify(S.ui.filters));
+function clearFilter(key){
+  S.ui.filters[key]=JSON.parse(JSON.stringify(DEFAULT_FILTERS[key]));
+  render(); refreshFilterSheet(); closeSheet();
+  render();
+}
+
+async function doRefresh(){
+  if(navigator.onLine===false){
+    toast('オフラインのため更新できません（保存済みデータを表示しています）');
+    return;
+  }
+  const btn=document.getElementById('btn-refresh');
+  if(!btn) return;
+  btn.disabled=true;
+  let badge=document.getElementById('refresh-badge');
+  if(!badge){ btn.insertAdjacentHTML('beforeend','<span id="refresh-badge"></span>'); badge=document.getElementById('refresh-badge'); }
+  btn.classList.add('spinning');
+  for(const p of [15,40,70,100]){
+    badge.hidden=false; badge.textContent=p+'%';
+    await sleep(130);
+  }
+  S.lastUpdated=new Date().toISOString();
+  await kvSet('lastUpdated', S.lastUpdated);
+  await sleep(180);
+  btn.classList.remove('spinning');
+  btn.disabled=false;
+  badge.hidden=true;
+  toast('更新しました（サンプルデータのため外部取得は行っていません）');
+  render();
+}
+
+function downloadBackup(){
+  const dateStr = new Date().toISOString().slice(0,10);
+  const backup = {
+    format:'inkwidget3-backup', version:1,
+    createdAt:new Date().toISOString(),
+    account:{id:ME.id, name:ME.name},
+    groups:{
+      profile:S.profile,
+      friends:S.friends,
+      battles:S.battles,
+      salmon:S.salmon
+    }
+  };
+  const blob=new Blob([JSON.stringify(backup,null,2)],{type:'application/json'});
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download='InkWidget3_backup_'+dateStr+'.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  toast('バックアップを作成しました（認証情報は含まれません）');
+}
+
+let pendingRestore = null;
+function handleRestoreFile(file){
+  if(!file) return;
+  const reader=new FileReader();
+  reader.onload=()=>{
+    let obj=null;
+    try{ obj=JSON.parse(reader.result); }catch(e){ toast('バックアップファイルを読み込めませんでした'); return; }
+    if(!obj || obj.format!=='inkwidget3-backup' || !obj.groups){ toast('対応していないバックアップ形式です'); return; }
+    obj.filename=file.name;
+    pendingRestore=obj;
+    openRestoreConfirm(obj);
+  };
+  reader.onerror=()=>toast('ファイルを読み込みできませんでした');
+  reader.readAsText(file, 'utf-8');
+}
+
+function mergeEntity(existing, incoming){
+  if(!existing) return incoming;
+  const out=Object.assign({}, existing);
+  Object.keys(incoming||{}).forEach(k=>{
+    if(incoming[k]!=null && (out[k]===null || out[k]===undefined)) out[k]=incoming[k];
+  });
+  return out;
+}
+function mergeArrayById(existing, incoming){
+  const map=new Map((existing||[]).map(x=>[x.id,x]));
+  (incoming||[]).forEach(item=>{
+    if(!item || !item.id) return;
+    if(!map.has(item.id)) map.set(item.id, item);
+    else map.set(item.id, mergeEntity(map.get(item.id), item));
+  });
+  return Array.from(map.values());
+}
+async function doRestore(){
+  const obj=pendingRestore; if(!obj) return;
+  const g=obj.groups||{};
+  try{
+    if(g.profile!=null) S.profile=mergeEntity(S.profile, g.profile);
+    if(Array.isArray(g.friends)) S.friends=mergeArrayById(S.friends, g.friends);
+    if(Array.isArray(g.battles)) S.battles=mergeArrayById(S.battles, g.battles);
+    if(Array.isArray(g.salmon)) S.salmon=mergeArrayById(S.salmon, g.salmon);
+    S.battles.sort((a,b)=>new Date(b.playedAt)-new Date(a.playedAt));
+    S.salmon.sort((a,b)=>new Date(b.playedAt)-new Date(a.playedAt));
+    await saveData();
+    pendingRestore=null;
+    closeSheet();
+    render();
+    toast('バックアップを統合して復元しました');
+  }catch(e){
+    toast('復元に失敗しました。既存データはそのままです');
+  }
+}
+async function doDelete(){
+  const sel=S._delSel||{}; if(!Object.keys(sel).some(k=>sel[k])){ toast('削除する項目を選択してください'); return; }
+  if(sel.all || sel.profile) S.profile=null;
+  if(sel.all || sel.friends) S.friends=[];
+  if(sel.all || sel.battles) S.battles=[];
+  if(sel.all || sel.salmon) S.salmon=[];
+  S._delSel=null;
+  await saveData();
+  closeSheet();
+  render();
+  toast('選択したデータを削除しました');
+}
+
+async function saveData(){
+  await Promise.all([
+    kvSet('profile', S.profile), kvSet('friends', S.friends),
+    kvSet('battles', S.battles), kvSet('salmon', S.salmon),
+    kvSet('lastUpdated', S.lastUpdated)
+  ]);
+}
+function saveSettings(){ kvSet('settings', S.settings); }
+
+/* ---------------- toast ---------------- */
+let toastTimer=null;
+function toast(msg){
+  const el=document.getElementById('toast');
+  el.textContent=msg; el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>el.classList.remove('show'),2400);
+}
+
+/* ---------------- theme ---------------- */
+function applyTheme(){
+  const pref=S.settings.theme;
+  const resolved = pref==='system' ? (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark':'light') : pref;
+  document.documentElement.dataset.theme=resolved;
+  document.body.classList.toggle('compact', !!S.settings.compact);
+  document.body.classList.toggle('no-anim', !S.settings.anim);
+}
+
+/* ---------------- render dispatcher ---------------- */
+function render(){
+  applyTheme();
+  if(!S.ready) return;
+  const top=S.ui.stack[S.ui.stack.length-1];
+  if(!top){
+    renderTabbar();
+    // ensure hdr buttons reflect tab state
+    document.getElementById('hdr-back').hidden=true;
+    document.getElementById('hdr-older').hidden=true;
+    document.getElementById('hdr-newer').hidden=true;
+    document.getElementById('btn-refresh').hidden=false;
+    document.getElementById('btn-settings').hidden=false;
+    document.getElementById('tabbar').style.display='';
+    document.getElementById('view').classList.remove('detail');
+    if(S.ui.tab==='player') renderPlayerTab();
+    else if(S.ui.tab==='battle') renderBattleTab();
+    else if(S.ui.tab==='salmon') renderSalmonTab();
+    else renderAnalysisTab();
+  }else{
+    if(top.name==='battleDetail') renderBattleDetail(top.id);
+    else if(top.name==='salmonDetail') renderSalmonDetail(top.id);
+    else if(top.name==='playerDetail') renderPlayerDetail(top.ctx, top.ctxId, top.pid);
+    else if(top.name==='profileDetail') renderProfileDetail();
+    else if(top.name==='settings') renderSettings();
+  }
+}
+
+/* ---------------- event delegation ---------------- */
+document.addEventListener('click', (e)=>{
+  const el=e.target.closest('[data-act]');
+  if(!el) return;
+  const act=el.dataset.act;
+  const parts=act.split(':');
+  const cmd=parts[0];
+
+  if(cmd==='tab'){ switchTab(parts[1]); return; }
+  if(cmd==='back'){ popView(); return; }
+  if(cmd==='sheet-backdrop'){ if(e.target===el) closeSheet(); return; }
+  if(cmd==='close-sheet'){ closeSheet(); return; }
+  if(cmd==='open-settings'){ pushView({name:'settings'}); return; }
+  if(cmd==='profile'){ pushView({name:'profileDetail'}); return; }
+  if(cmd==='battle'){ pushView({name:'battleDetail', id:parts[1]}); return; }
+  if(cmd==='salmon'){ pushView({name:'salmonDetail', id:parts[1]}); return; }
+  if(cmd==='player-battle'){ pushView({name:'playerDetail', ctx:'battle', ctxId:parts[1], pid:parts[2]}); return; }
+  if(cmd==='player-salmon'){ pushView({name:'playerDetail', ctx:'salmon', ctxId:parts[1], pid:parts[2]}); return; }
+  if(cmd==='older' || cmd==='newer'){
+    const cur=S.battles.slice().sort((a,b)=>new Date(a.playedAt)-new Date(b.playedAt));
+    const i=cur.findIndex(x=>x.id===parts[1]);
+    const target=cmd==='older' ? cur[i-1] : cur[i+1];
+    if(target && S.ui.stack.length){ S.ui.stack[S.ui.stack.length-1]={name:'battleDetail', id:target.id}; render(); window.scrollTo(0,0); }
+    return;
+  }
+  if(cmd==='open-filter'){ openFilterSheet(parts[1]); return; }
+  if(cmd==='toggle-filter'){ toggleFilter(parts[1], parts[2], parts.slice(3).join(':')); return; }
+  if(cmd==='clear-filter'){ clearFilter(parts[1]); return; }
+  if(cmd==='analysis-mode'){ S.ui.analysisMode=parts[1]; render(); window.scrollTo(0,0); return; }
+  if(cmd==='theme'){ S.settings.theme=parts[1]; saveSettings(); applyTheme(); render(); return; }
+  if(cmd==='toggle-compact'){ S.settings.compact=!S.settings.compact; saveSettings(); applyTheme(); render(); return; }
+  if(cmd==='toggle-anim'){ S.settings.anim=!S.settings.anim; saveSettings(); applyTheme(); render(); return; }
+  if(cmd==='refresh'){ doRefresh(); return; }
+  if(cmd==='backup'){ downloadBackup(); return; }
+  if(cmd==='restore'){ document.getElementById('restore-file').click(); return; }
+  if(cmd==='login-info'){ openLoginSheet(); return; }
+  if(cmd==='consent-yes'){
+    closeSheet();
+    toast('nxapiの利用登録・認証検証が未完了のため、この版では連携を開始できません');
+    return;
+  }
+  if(cmd==='consent-no'){ closeSheet(); toast('連携を開始しませんでした'); return; }
+  if(cmd==='logout'){
+    openSheet(`<div class="sheet-head"><h3>ログアウト</h3><button class="icon-btn" data-act="close-sheet" aria-label="閉じる">${IC.close}</button></div>
+      <div class="note" style="margin-bottom:10px">ログアウトしても端末内の保存データは削除されません。再ログイン時にデータを更新します。</div>
+      <div class="sheet-actions"><button class="btn ghost" data-act="close-sheet">キャンセル</button><button class="btn danger" data-act="logout-confirm">ログアウト</button></div>`);
+    return;
+  }
+  if(cmd==='logout-confirm'){
+    S.linked=false;
+    closeSheet();
+    toast('ログアウトしました（保存データは残しています）');
+    render(); return;
+  }
+  if(cmd==='delete-open'){ S._delSel={}; openDeleteSheet(); return; }
+  if(cmd==='del-toggle'){
+    const v=parts[1];
+    if(v==='all'){ S._delSel = S._delSel && S._delSel.all ? {} : {all:true}; }
+    else { S._delSel = S._delSel||{}; S._delSel[v]=!S._delSel[v]; if(!S._delSel[v]) delete S._delSel[v]; }
+    openDeleteSheet(); return;
+  }
+  if(cmd==='del-confirm'){ doDelete(); return; }
+  if(cmd==='restore-confirm'){ doRestore(); return; }
+  if(cmd==='reseed'){ reseed(); return; }
+  if(cmd==='apply-update'){ applyUpdate(); return; }
+  if(cmd==='install'){ doInstall(); return; }
+});
+
+document.addEventListener('keydown', (e)=>{
+  if(e.key==='Escape'){ closeSheet(); }
+});
+
+document.getElementById('hdr-back').addEventListener('click', ()=>{ popView(); });
+document.getElementById('btn-settings').addEventListener('click', ()=>{ pushView({name:'settings'}); });
+document.getElementById('btn-refresh').addEventListener('click', ()=>{ doRefresh(); });
+document.getElementById('restore-file').addEventListener('change', (e)=>{
+  const f=e.target.files && e.target.files[0];
+  handleRestoreFile(f);
+  e.target.value='';
+});
+
+async function reseed(){
+  const data=buildSampleData(Date.now());
+  S.profile=data.profile; S.friends=data.friends; S.battles=data.battles; S.salmon=data.salmon;
+  S.lastUpdated=new Date().toISOString();
+  await kvSet('lastUpdated', S.lastUpdated);
+  await saveData();
+  render();
+  toast('サンプルデータを読み込みました');
+}
+
+/* ---------------- PWA (manifest / Service Worker / install) ---------------- */
+let swReg=null, deferredInstall=null, reloadingAfterUpdate=false;
+function showNetBanner(online){
+  const el=document.getElementById('net-banner');
+  if(el) el.hidden=!!online;
+}
+function showUpdateBanner(){
+  const el=document.getElementById('update-banner');
+  if(el) el.hidden=false;
+}
+function applyUpdate(){
+  if(swReg && swReg.waiting){ swReg.waiting.postMessage({type:'SKIP_WAITING'}); }
+  else { location.reload(); }
+}
+async function doInstall(){
+  if(deferredInstall){
+    try{
+      deferredInstall.prompt();
+      await deferredInstall.userChoice;
+    }catch(_){}
+    deferredInstall=null; S._canInstall=false;
+    if(S.ui.stack.length) render();
+  }else{
+    toast('ブラウザーのメニューから「ホーム画面に追加」を選んでください');
+  }
+}
+async function initPWA(){
+  showNetBanner(navigator.onLine!==false);
+  window.addEventListener('online', ()=>showNetBanner(true));
+  window.addEventListener('offline', ()=>showNetBanner(false));
+  window.addEventListener('beforeinstallprompt', (e)=>{
+    e.preventDefault();
+    deferredInstall=e; S._canInstall=true;
+    if(S.ui.stack.length && S.ui.stack[S.ui.stack.length-1].name==='settings') render();
+  });
+  window.addEventListener('appinstalled', ()=>{
+    deferredInstall=null; S._canInstall=false;
+    toast('ホーム画面に追加しました');
+    if(S.ui.stack.length) render();
+  });
+  const swOK = 'serviceWorker' in navigator &&
+    (location.protocol==='https:' || location.hostname==='localhost' || location.hostname==='127.0.0.1');
+  if(!swOK) return;
+  try{
+    swReg = await navigator.serviceWorker.register('./sw.js');
+    if(swReg.waiting && navigator.serviceWorker.controller) showUpdateBanner();
+    swReg.addEventListener('updatefound', ()=>{
+      const installing=swReg.installing;
+      if(!installing) return;
+      installing.addEventListener('statechange', ()=>{
+        if(installing.state==='installed' && navigator.serviceWorker.controller) showUpdateBanner();
+      });
+    });
+    swReg.update().catch(()=>{});
+    navigator.serviceWorker.addEventListener('controllerchange', ()=>{
+      if(reloadingAfterUpdate) return;
+      reloadingAfterUpdate=true;
+      location.reload();
+    });
+  }catch(_){
+    // Service Worker が使えない環境では通常のWebアプリとして動作する
+  }
+}
+
+/* ---------------- boot ---------------- */
+async function boot(){
+  const savedSettings=await kvGet('settings');
+  if(savedSettings) Object.assign(S.settings, savedSettings);
+  applyTheme();
+
+  const [profile, friends, battles, salmon, lastUpdated, lastTab, linked] = await Promise.all([
+    kvGet('profile'), kvGet('friends'), kvGet('battles'), kvGet('salmon'),
+    kvGet('lastUpdated'), kvGet('lastTab'), kvGet('linked')
+  ]);
+
+  if(!profile || profile===null){
+    // first run (or profile deleted with no others): seed sample data when DB is empty
+    if(!friends && !battles && !salmon){
+      const data=buildSampleData(Date.now());
+      S.profile=data.profile; S.friends=data.friends; S.battles=data.battles; S.salmon=data.salmon;
+      S.lastUpdated=new Date().toISOString();
+      await kvSet('lastUpdated', S.lastUpdated);
+      await saveData();
+    }else{
+      S.profile=null; S.friends=friends||[]; S.battles=battles||[]; S.salmon=salmon||[];
+      S.lastUpdated=lastUpdated||null;
+    }
+  }else{
+    S.profile=profile; S.friends=friends||[]; S.battles=battles||[]; S.salmon=salmon||[];
+    S.lastUpdated=lastUpdated||null;
+  }
+  S.linked=!!linked;
+  S.ui.tab = (lastTab && TABS.includes(lastTab)) ? lastTab : 'player';
+  document.getElementById('hdr-back').innerHTML=IC.back;
+  document.getElementById('btn-refresh').innerHTML=IC.refresh;
+  document.getElementById('btn-settings').innerHTML=IC.gear;
+  S.ready=true;
+  render();
+  initPWA();
+}
+
+if(window.matchMedia){
+  try{
+    const mq=window.matchMedia('(prefers-color-scheme: dark)');
+    const onChange=()=>{ if(S.settings.theme==='system') applyTheme(); };
+    if(mq.addEventListener) mq.addEventListener('change', onChange);
+    else if(mq.addListener) mq.addListener(onChange);
+  }catch(_){}
+}
+
+boot();
+})();
+</script>
+</body>
+</html>
