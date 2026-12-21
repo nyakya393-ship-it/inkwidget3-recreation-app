@@ -1,0 +1,19 @@
+{
+  "name": "イカウィジェット3",
+  "short_name": "イカウィジェット",
+  "description": "Splatoon 3のプレイヤー情報とバトル記録を端末で閲覧するPWA",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f7f5",
+  "theme_color": "#f6f7f5",
+  "icons": [
+    {
+      "src": "./assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

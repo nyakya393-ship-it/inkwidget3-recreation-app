@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f6f7f5">
+  <meta name="description" content="Splatoon 3のプレイヤー情報とバトル・サーモンラン記録を端末で閲覧するPWA">
+  <title>イカウィジェット3</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="topbar-spacer"></div>
+      <div class="heading">
+        <h1 id="page-title">プレイヤー</h1>
+        <small id="sync-label">この端末のデータ</small>
+      </div>
+      <div class="top-actions">
+        <button class="icon-button" id="refresh-button" aria-label="更新" title="データ更新">↻</button>
+        <button class="icon-button" id="backup-button" aria-label="バックアップ" title="バックアップ">⇧</button>
+        <button class="icon-button" id="settings-button" aria-label="設定" title="設定">⚙</button>
+      </div>
+    </header>
+    <main id="main-content" tabindex="-1"></main>
+    <nav class="tabs" aria-label="メインメニュー">
+      <button class="tab active" data-tab="player"><span>◉</span>プレイヤー</button>
+      <button class="tab" data-tab="battle"><span>▣</span>バトル</button>
+      <button class="tab" data-tab="salmon"><span>◒</span>サーモンラン</button>
+      <button class="tab" data-tab="analysis"><span>▥</span>分析</button>
+    </nav>
+  </div>
+  <input id="restore-file" type="file" accept="application/json,.json" hidden>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script src="./app.js"></script>
+</body>
+</html>

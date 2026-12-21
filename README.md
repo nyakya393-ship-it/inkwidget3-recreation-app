@@ -45,3 +45,14 @@ python3 -m http.server 8080
 ## 公開する場合
 
 仕様書 v1.4 の方針では Cloudflare Workers（Static Assets）が第一候補です。既存の GitHub リポジトリ・本番環境を変更する場合は、ユーザーの明示的な許可を得てから行ってください。`pwa/` 配下のファイルをそのまま静的アセットとして配置すれば動作します。
+
+## Modular prototype
+
+The existing root PWA is preserved. An independent, modular prototype is available in [`prototype/`](./prototype/). To run it locally:
+
+```bash
+cd prototype
+python3 -m http.server 4173
+```
+
+Open `http://localhost:4173/`. The prototype uses demo records and local browser storage; Nintendo authentication and external data requests are not enabled.
