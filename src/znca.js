@@ -64,6 +64,17 @@ async function apiFetch(env,key,path,init,version=null){
    }
   }
  }
+ if(r.status===502||r.status===503||r.status===504){
+  await new Promise(resolve=>setTimeout(resolve,800));
+  try{r=await send(t);}
+  catch(error){
+   console.error("[nxapi-auth] API retry after upstream error failed",{
+    stage:path,
+    failure:error?.name==="TimeoutError"||error?.name==="AbortError"?"timeout":"network_error"
+   });
+   throw Error("nxapi_service_unavailable");
+  }
+ }
  if(!r.ok){
   const d=await readJson(r.clone());
   const providerError=new Set(["service_unavailable","rate_limit","unsupported_version","insufficient_scope","invalid_token","invalid_request","unauthorized"]).has(d?.error)?d.error:"unrecognized";
@@ -74,6 +85,8 @@ async function apiFetch(env,key,path,init,version=null){
    jsonParsed:d!==null,
    providerError
   });
+  if(r.status===502||r.status===503||r.status===504)throw Error("nxapi_service_unavailable");
+  if(r.status===429)throw Error("nxapi_rate_limited");
   throw Error(d?.error==="service_unavailable"?"nxapi_service_unavailable":d?.error==="rate_limit"?"nxapi_rate_limited":d?.error==="unsupported_version"?"nxapi_version_unsupported":d?.error==="insufficient_scope"?"nxapi_scope_missing":"nxapi_api_request_failed");
  }
  return r;
