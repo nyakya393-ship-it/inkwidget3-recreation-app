@@ -62,7 +62,13 @@
   let analysisMode = "battle";
   let filters = {};
   let theme = localStorage.getItem("iw3-theme") || "system";
+  let authDialogOpen = false;
+  let authStatus = { available: false, authenticated: false, coralAuthenticated: false, splatnetAuthenticated: false, canStart: false, reason: "status_unavailable" };
+  let authLoginUrl = "";
+  let authBusy = "";
+  let authNotice = "";
   const main = $("#main-content");
+  const CONSENT_KEY = "auth-consent-v1";
 
   function openDatabase() {
     return new Promise((resolve, reject) => {
@@ -114,8 +120,193 @@
     const initials = [...String(name || "イカ")].slice(0, 1).join("");
     return `<span class="avatar" aria-hidden="true">${esc(initials)}</span>`;
   }
+  function imageSource(value) {
+    const url = typeof value === "string" ? value : value?.url || value?.imageUrl || value?.iconUri || "";
+    return typeof url === "string" && url.startsWith("https://") ? url : "";
+  }
+  function avatarImage(name, source) {
+    const url = imageSource(source);
+    if (!url) return avatar(name);
+    return `<span class="avatar"><img src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">${esc([...String(name || "イカ")][0])}</span>`;
+  }
   function notice() {
-    return `<aside class="notice"><span><b>デモ表示中</b><br>Nintendo連携は未接続です。実データの取得や外部送信は行っていません。</span><button data-action="auth-info">連携について</button></aside>`;
+    const connected = authStatus.splatnetAuthenticated;
+    return `<aside class="notice ${connected ? "connected" : ""}"><span><b>${connected ? "Nintendo連携済み" : "デモ表示中"}</b><br>${connected ? "記録はこの端末に保存されます。更新は手動で行います。" : "Nintendo連携は未接続です。実データの取得や外部送信は行っていません。"}</span><button data-action="auth-info">${connected ? "連携状況" : "連携する"}</button></aside>`;
+  }
+  function authStateText() {
+    if (authBusy) return authBusy;
+    if (authStatus.splatnetAuthenticated) return "SplatNet 3連携済み";
+    if (authStatus.coralAuthenticated) return "Coral認証済み・SplatNet 3認証が必要";
+    if (authStatus.authenticated) return "Nintendo認証済み・Coral認証が必要";
+    if (authStatus.reason === "encryption_key_missing") return "Worker暗号化キーの設定が必要です";
+    if (authStatus.reason === "auth_database_not_migrated") return "D1マイグレーションの適用が必要です";
+    if (authStatus.reason === "status_unavailable") return "Workerに接続できません。Cloudflare設定を確認してください";
+    return "未連携";
+  }
+  function authDialog() {
+    const consent = authStatus.consentAccepted === true || authConsentAccepted();
+    const canStart = authStatus.canStart && !authStatus.authenticated && !authBusy;
+    const nextAction = authStatus.authenticated
+      ? authStatus.coralAuthenticated
+        ? authStatus.splatnetAuthenticated ? "" : `<button class="primary-button" data-action="auth-splatnet" ${!consent || !authStatus.splatnetCanStart || authBusy ? "disabled" : ""}>SplatNet 3認証へ進む</button>`
+        : `<button class="primary-button" data-action="auth-coral" ${!consent || !authStatus.coralCanStart || authBusy ? "disabled" : ""}>Coral認証へ進む</button>`
+      : `<button class="primary-button" data-action="auth-start" ${!consent || !canStart ? "disabled" : ""}>Nintendo公式ログインを開始</button>`;
+    const returnStep = authLoginUrl ? `<div class="auth-return"><a class="primary-button" href="${esc(authLoginUrl)}" target="_blank" rel="noopener noreferrer">Nintendo公式ログインを開く ↗</a><label for="auth-return-url">認証後のカスタムURLを貼り付け</label><textarea id="auth-return-url" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="npf…://auth#state=…&session_token_code=…"></textarea><p>URLには一時認証コードが含まれます。他人と共有しないでください。</p><button class="primary-button" data-action="auth-complete" ${!consent || authBusy ? "disabled" : ""}>一時コードを安全に送信して完了</button></div>` : "";
+    return `<div class="modal-backdrop" role="presentation"><section class="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-heading"><div class="modal-top"><span class="eyebrow">ACCOUNT CONNECTION</span><button class="icon-button" data-action="close-auth" aria-label="閉じる">×</button></div><h2 id="auth-heading">Nintendo Account連携</h2><p class="auth-intro">Nintendo公式ログインを経由してSplatNet 3のデータを取得します。Nintendoのパスワードをこのアプリに入力することはありません。</p><div class="auth-status"><i class="${authStatus.splatnetAuthenticated ? "ok" : ""}"></i><div><b>${fmt(authStateText())}</b><small>${authNotice ? fmt(authNotice) : authStatus.splatnetAuthenticated ? "手動更新で最新の記録を取得できます。" : "接続準備状況を確認してください。"}</small></div></div><div class="auth-details"><h3>送信先とデータの扱い</h3><ul><li>Nintendoのログインは <b>accounts.nintendo.com</b> で行います。</li><li>Coral認証の際、Nintendoの一時的な <code>id_token</code> とCoral APIリクエスト／レスポンスが、許可を受けた第三者サービス <b>nxapi-znca-api</b> を経由します。目的はNintendo Switch Online認証処理です。</li><li>セッション・Coral・SplatNetトークンはCloudflare D1へ暗号化保存します。ゲーム記録はD1に保存せず、この端末のIndexedDBだけに保存します。</li><li>非公式APIの仕様変更・外部障害・Nintendo側の利用制限があり得ます。トークンは利用条件に従い処理します。</li></ul><a href="https://github.com/samuelthomas2774/nxapi-znca-api" target="_blank" rel="noopener noreferrer">nxapi-znca-api の公開情報と利用条件を確認 ↗</a></div><label class="auth-consent"><input type="checkbox" data-auth-consent ${consent ? "checked" : ""}> 第三者への送信内容・目的・保存方法・リスクを確認し、Nintendo連携と認証情報の送信に同意します。</label><div class="auth-controls"><span class="auth-privacy">同意するまで認証情報は送信されません。</span>${nextAction}</div>${returnStep}<div class="modal-footer"><button class="secondary-button" data-action="close-auth">閉じる</button>${authStatus.authenticated ? `<button class="secondary-button danger" data-action="auth-logout">連携解除</button>` : ""}${consent ? `<button class="secondary-button" data-action="auth-revoke">同意を取り消す</button>` : ""}</div></section></div>`;
+  }
+  function authConsentAccepted() {
+    try { return localStorage.getItem(CONSENT_KEY) === "accepted"; } catch { return false; }
+  }
+  function authModalMarkup() {
+    return authDialogOpen ? authDialog() : "";
+  }
+  async function refreshAuthStatus() {
+    try {
+      const response = await fetch("./api/auth/status", { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } });
+      if (!response.ok) throw new Error("status_unavailable");
+      authStatus = await response.json();
+      authStatus.available = true;
+    } catch {
+      authStatus = { available: false, authenticated: false, coralAuthenticated: false, splatnetAuthenticated: false, canStart: false, reason: "status_unavailable" };
+    }
+  }
+  async function postAuth(path, body) {
+    const response = await fetch(`./api/auth/${path}`, {
+      method: "POST",
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: { Accept: "application/json", ...(body ? { "Content-Type": "application/json" } : {}) },
+      ...(body ? { body: JSON.stringify(body) } : {})
+    });
+    const result = await response.json().catch(() => null);
+    if (!response.ok || !result?.ok) throw new Error(result?.error || "request_failed");
+    return result;
+  }
+  const authErrorLabels = {
+    auth_storage_not_configured: "Cloudflare D1と暗号化キーの設定が完了していません。",
+    auth_flow_missing_or_expired: "認証手順が期限切れです。最初からやり直してください。",
+    auth_flow_expired: "認証手順が期限切れです。最初からやり直してください。",
+    auth_state_mismatch: "認証情報を確認できませんでした。ログインをやり直してください。",
+    nintendo_login_cancelled: "Nintendoログインがキャンセルされました。",
+    return_url_not_nintendo_callback: "Nintendoから返されたURLを確認できません。",
+    session_storage_failed: "認証状態を安全に保存できませんでした。",
+    nxapi_client_credentials_not_configured: "nxapi-authの許可済みClient IDがWorkerに設定されていません。",
+    nxapi_client_credentials_rejected: "nxapi-authのClient IDが拒否されました。登録と利用許可を確認してください。",
+    nxapi_service_unavailable: "nxapi認証補助サービスが一時的に利用できません。",
+    nxapi_rate_limited: "外部サービスの利用頻度制限に達しました。時間をおいてください。",
+    nintendo_session_expired: "Nintendoセッションの期限が切れました。再連携してください。",
+    coral_auth_required: "Coral認証を先に完了してください。",
+    splatnet_token_invalid: "SplatNet認証が期限切れです。再認証してください。",
+    splatnet_rate_limited: "SplatNetの利用頻度制限に達しました。後ほど手動更新してください。",
+    splatnet_data_unavailable: "Nintendoから記録を取得できませんでした。既存の保存データは維持されています。"
+  };
+  async function runAuthAction(action) {
+    if (!authConsentAccepted()) return toast("先に内容を確認して同意してください。");
+    const submittedReturnUrl = action === "complete" ? $("#auth-return-url")?.value.trim() : "";
+    authBusy = action === "start" ? "Nintendo公式ログインを準備中…" : action === "complete" ? "Nintendo認証を確認中…" : action === "coral" ? "Coral認証中…" : "SplatNet 3認証中…";
+    authNotice = "";
+    render();
+    try {
+      if (action === "start") {
+        const result = await postAuth("start");
+        authLoginUrl = result.authUrl;
+      } else if (action === "complete") {
+        if (!submittedReturnUrl) throw new Error("認証後のURLを貼り付けてください。");
+        if (!confirm("貼り付けたURLの一時コードを、Cloudflare Worker経由でNintendo公式セッション交換APIへ送信します。続行しますか？")) return;
+        await postAuth("complete", { returnUrl: submittedReturnUrl });
+        authLoginUrl = "";
+      } else {
+        if (action === "coral" && !confirm("Nintendoの一時id_tokenとCoral APIデータを、同意済みのnxapi-znca-apiへ送信します。続行しますか？")) return;
+        if (action === "splatnet" && !confirm("Nintendo/Coral認証情報を使い、Splatoon 3のデータを取得します。記録はこの端末に保存します。続行しますか？")) return;
+        await postAuth(action);
+      }
+      await refreshAuthStatus();
+      if (action === "splatnet" || authStatus.splatnetAuthenticated) await syncGameData(true);
+      authNotice = "処理が完了しました。";
+    } catch (error) {
+      authNotice = authErrorLabels[error.message] || error.message || "処理に失敗しました。";
+    } finally {
+      authBusy = "";
+      if (authDialogOpen) render();
+    }
+  }
+  async function syncGameData(silent = false) {
+    if (!authStatus.splatnetAuthenticated) {
+      await refreshAuthStatus();
+      if (!authStatus.splatnetAuthenticated) {
+        authDialogOpen = true;
+        render();
+        return false;
+      }
+    }
+    try {
+      const result = await postAuth("sync");
+      const incoming = result.data;
+      const merge = (current, added) => {
+        if (!Array.isArray(added)) return current;
+        const map = new Map(current.map(row => [String(row.id), row]));
+        for (const row of added) {
+          if (!row || row.id === undefined || row.id === null) continue;
+          map.set(String(row.id), { ...map.get(String(row.id)), ...row });
+        }
+        return [...map.values()].sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
+      };
+      const battles = merge(data.battles, (incoming.battles || []).map(normalizeBattle));
+      const jobs = merge(data.jobs, (incoming.jobs || []).map(normalizeJob));
+      const next = {
+        profile: incoming.profile?.name ? { ...data.profile, ...incoming.profile } : data.profile,
+        friends: Array.isArray(incoming.friends) ? incoming.friends : data.friends,
+        battles,
+        jobs
+      };
+      const previous = data;
+      data = next;
+      try { await persist(); } catch (error) {
+        data = previous;
+        throw error;
+      }
+      await refreshAuthStatus();
+      if (!silent) toast(`更新完了 · バトル ${incoming.counts?.battles ?? battles.length}件 / バイト ${incoming.counts?.jobs ?? jobs.length}件`);
+      render();
+      return true;
+    } catch (error) {
+      if (!silent) toast(authErrorLabels[error.message] || `更新できませんでした: ${error.message}`);
+      return false;
+    }
+  }
+  function normalizeBattle(row) {
+    const percent = value => {
+      const number = Number(value);
+      return Number.isFinite(number) ? (number > 0 && number <= 1 ? number * 100 : number) : null;
+    };
+    const players = Array.isArray(row.players) ? row.players.map(player => ({
+      ...player,
+      team: player.team === "my" ? "自分" : player.team === "opponent" ? "相手" : player.team,
+      self: player.isMyself === true || player.self === true,
+      weapon: typeof player.weapon === "object" ? player.weapon?.name || "" : player.weapon || ""
+    })) : [];
+    const own = players.find(player => player.self);
+    return {
+      ...row,
+      type: row.type || row.battleType || row.mode || "バトル",
+      weapon: own?.weapon || row.weapon?.name || row.weapon || "",
+      kill: row.kill ?? own?.kill ?? null,
+      death: row.death ?? own?.death ?? null,
+      special: row.special ?? row.specials ?? own?.specials ?? null,
+      paint: row.paint ?? own?.paint ?? null,
+      teamPaint: percent(Array.isArray(row.teamPaint) ? row.teamPaint[0] : row.myPercent ?? row.teamPaint),
+      enemyPaint: percent(row.enemyPercent ?? (Array.isArray(row.teamPaint) ? row.teamPaint.slice(1).reduce((sum, item) => sum + Number(item || 0), 0) : row.opponentPercent)),
+      awards: (row.awards || []).filter(award => typeof award === "string")
+    };
+  }
+  function normalizeJob(row) {
+    const typeLabels = { REGULAR: "レギュラーバイト", BIG_RUN: "ビッグラン", TEAM_CONTEST: "バイトチームコンテスト" };
+    return {
+      ...row,
+      type: typeLabels[row.type] || typeLabels[row.mode] || row.type || row.mode || "バイト",
+      waves: Array.isArray(row.waves) ? row.waves.map(wave => ({ ...wave, players: Array.isArray(wave.players) ? wave.players : [] })) : [],
+      result: row.result || "記録あり"
+    };
   }
   function playerPage() {
     heading(TAB_TITLES.player);
@@ -123,8 +314,8 @@
     const friends = [...data.friends].sort((a, b) => Number(b.online) - Number(a.online));
     const online = friends.filter(friend => friend.online).length;
     return notice() +
-      panel(`<div class="profile">${avatar(profile.name)}<div class="profile-copy"><span class="eyebrow">PLAYER PROFILE</span><h2>${fmt(profile.name)}</h2><p>${fmt(profile.title)}</p><div class="badge-row">${profile.badges.map(badge => `<span class="badge">${fmt(badge)}</span>`).join("")}</div></div><span aria-hidden="true">›</span></div>`) +
-      panel(`<div class="profile-meta"><div><small>プレート</small><b>${fmt(profile.plate)}</b></div><div><small>最終更新</small><b>${fmt(profile.updatedAt)}</b></div></div>`) +
+      `<section class="player-hero"><div class="hero-orbit orbit-one"></div><div class="hero-orbit orbit-two"></div><div class="hero-top"><span class="hero-kicker">INKLING FIELD NOTES <i></i></span><span class="hero-season">SPLATOON 3</span></div><div class="profile hero-profile">${avatarImage(profile.name, profile.icon)}<div class="profile-copy"><span class="eyebrow">PLAYER PROFILE</span><h2>${fmt(profile.name)}</h2><p>${fmt(profile.title)}</p></div><span class="hero-arrow" aria-hidden="true">↗</span></div><div class="hero-footer"><div class="badge-row">${profile.badges.map(badge => `<span class="hero-badge">✦ ${fmt(badge)}</span>`).join("")}</div><span class="hero-updated">SYNCED · ${fmt(profile.updatedAt)}</span></div></section>` +
+      `<div class="profile-meta-grid">${panel(`<span>01 / PLATE</span><b>${fmt(profile.plate)}</b><i>▧</i>`)}${panel(`<span>02 / BATTLES</span><b>${data.battles.length} <small>records</small></b><i>▣</i>`)}${panel(`<span>03 / CO-OP</span><b>${data.jobs.length} <small>records</small></b><i>◒</i>`)}</div>` +
       section("フレンド", `オンライン ${online} / ${friends.length}人`) +
       panel(friends.length ? friends.map(friend => `<div class="friend-row">${avatar(friend.name)}<div class="friend-copy"><b>${fmt(friend.name)}</b><small>${fmt(friend.online ? friend.status : `最終オンライン ${friend.lastOnline}`)}${friend.stage ? ` · ${fmt(friend.stage)}` : ""}</small></div><span class="presence ${friend.online ? "online" : ""}">${friend.online ? "オンライン" : "オフライン"}</span></div>`).join("") : `<div class="empty">フレンドがいません</div>`);
   }
@@ -153,7 +344,7 @@
     const win = battle ? row.result === "WIN" : row.result === "クリア";
     const summary = battle ? `${row.kill} K · ${row.death} D · ${row.special} SP` : `${row.gold} 金イクラ · WAVE ${row.waves.length}`;
     const subtitle = battle ? `${row.type} · ${row.rule}` : `${row.type} · 危険度 ${row.danger}%`;
-    const score = battle ? row.count || `${row.teamPaint || "—"}% : ${row.enemyPaint || "—"}%` : summary;
+    const score = battle ? row.count || `${row.teamPaint ?? "—"}% : ${row.enemyPaint ?? "—"}%` : summary;
     return `<button class="record" data-open="${kind}" data-id="${esc(row.id)}"><span class="result-icon ${win ? "win" : ""}">${win ? "✓" : "×"}</span><span class="record-main"><b>${fmt(row.stage)}</b><small>${fmt(subtitle)}</small><strong>${fmt(score)}</strong><small>${fmt(summary)}</small></span><span class="record-tail"><span class="result-pill ${win ? "win" : ""}">${fmt(row.result)}</span>›</span></button>`;
   }
   function listPage(kind) {
@@ -181,11 +372,12 @@
     const index = sorted.findIndex(item => item.id === row.id);
     const left = Number(row.teamPaint || 0);
     const right = Number(row.enemyPaint || 0);
+    const hasPaint = row.teamPaint !== null && row.teamPaint !== undefined && row.enemyPaint !== null && row.enemyPaint !== undefined;
     const teams = ["自分", "相手"];
     const players = row.players || [];
     let markup = toolbar(new Date(row.date).toLocaleString("ja-JP"), index, sorted.length) +
       `<div class="stage"><small>${fmt(row.type)} · ${fmt(row.rule)}</small><h2>${fmt(row.stage)}</h2><span>${fmt(row.result)}</span></div>` +
-      panel(`<div class="score-label"><span>自分のチーム</span><span>相手チーム</span></div><div class="score-values"><b>${left ? `${left}%` : fmt(row.count)}</b><b>${right ? `${right}%` : ""}</b></div>${left && right ? `<div class="scorebar"><i style="width:${left}%"></i></div>` : ""}`);
+      panel(`<div class="score-label"><span>自分のチーム</span><span>相手チーム</span></div><div class="score-values"><b>${hasPaint ? `${left}%` : fmt(row.count)}</b><b>${hasPaint ? `${right}%` : ""}</b></div>${hasPaint ? `<div class="scorebar"><i style="width:${left}%"></i></div>` : ""}`);
     for (const team of teams) {
       const teamPlayers = players.filter(player => player.team === team);
       if (!teamPlayers.length) continue;
@@ -236,10 +428,10 @@
   }
   function settingsPage() {
     heading(TAB_TITLES.settings);
-    const accountStatus = `<div class="settings-row"><div><b>Nintendo Account</b><small>認証機能は未接続です。パスワード等の入力を求めることはありません。</small></div><span class="presence">未接続</span></div><button class="wide-button" data-action="auth-info">ⓘ　連携について</button>`;
+    const accountStatus = `<div class="settings-row"><div><b>Nintendo Account</b><small>${fmt(authStateText())}<br>認証状態はHttpOnly Cookieで管理します。</small></div><span class="presence ${authStatus.splatnetAuthenticated ? "online" : ""}">${authStatus.splatnetAuthenticated ? "接続済み" : "未接続"}</span></div><button class="wide-button" data-action="auth-info">↗　Nintendo連携・認証情報の説明</button>${authStatus.authenticated ? `<button class="wide-button danger" data-action="auth-logout">⏻　Nintendo連携を解除</button>` : ""}`;
     const dataActions = `<div class="settings-row"><div><b>保存データ</b><small>この端末のIndexedDBに保存しています。</small></div><b>${data.battles.length + data.jobs.length}件</b></div><button class="wide-button" data-action="export">⇧　JSONバックアップを保存</button><button class="wide-button" data-action="import">⇩　JSONバックアップを復元</button><button class="wide-button danger" data-action="delete">⌫　保存データを削除</button>`;
     const display = `<div class="settings-row"><div><b>テーマ</b><small>ライト・ダーク・端末設定</small></div><select class="setting-select" id="theme-select"><option value="system" ${theme === "system" ? "selected" : ""}>端末設定に従う</option><option value="light" ${theme === "light" ? "selected" : ""}>ライト</option><option value="dark" ${theme === "dark" ? "selected" : ""}>ダーク</option></select></div>`;
-    const about = `<div class="settings-row"><div><b>アプリ</b><small>イカウィジェット3 · Preview</small></div><span>v0.1.0</span></div><div class="settings-row"><div><b>データとプライバシー</b><small>デモデータは端末内だけで使用します。サーバー送信や通知はありません。</small></div></div>`;
+    const about = `<div class="settings-row"><div><b>アプリ</b><small>イカウィジェット3 · Preview</small></div><span>v0.2.0</span></div><div class="settings-row"><div><b>データとプライバシー</b><small>ゲーム履歴はIndexedDBに保存します。認証トークンのみCloudflare D1へ暗号化保存します。</small></div></div>`;
     return section("アカウント管理") + panel(accountStatus) + section("データ管理") + panel(dataActions) + section("表示設定") + panel(display) + section("アプリ情報") + panel(about);
   }
   function playerDetail(name) {
@@ -263,6 +455,7 @@
       main.innerHTML = tab === "player" ? playerPage() :
         tab === "battle" || tab === "salmon" ? listPage(tab) : analysisPage();
     }
+    if (authDialogOpen) main.insertAdjacentHTML("beforeend", authModalMarkup());
     document.querySelectorAll(".tab").forEach(button => button.classList.toggle("active", !settingsOpen && !detail && button.dataset.tab === tab));
   }
   function applyTheme() {
@@ -367,7 +560,7 @@
       return;
     }
     if (target.id === "refresh-button") {
-      toast("実データの同期は未接続です。Nintendo連携は行っていません");
+      await syncGameData();
       return;
     }
     if (target.dataset.open) {
@@ -397,7 +590,50 @@
       return;
     }
     if (target.dataset.action === "auth-info") {
-      alert("Nintendo Account連携はまだ有効ではありません。このアプリはNintendoのパスワードを収集せず、外部サービスへ認証情報を送信しません。");
+      authNotice = "";
+      authDialogOpen = true;
+      await refreshAuthStatus();
+      render();
+      return;
+    }
+    if (target.dataset.action === "close-auth") {
+      authDialogOpen = false;
+      authLoginUrl = "";
+      render();
+      return;
+    }
+    if (target.dataset.action === "auth-start") return runAuthAction("start");
+    if (target.dataset.action === "auth-complete") return runAuthAction("complete");
+    if (target.dataset.action === "auth-coral") return runAuthAction("coral");
+    if (target.dataset.action === "auth-splatnet") return runAuthAction("splatnet");
+    if (target.dataset.action === "auth-logout") {
+      if (!confirm("Nintendo連携を解除しますか？この端末のゲーム記録は削除されません。")) return;
+      authBusy = "連携を解除中…";
+      render();
+      try {
+        await postAuth("logout");
+        authLoginUrl = "";
+        localStorage.removeItem(CONSENT_KEY);
+        await refreshAuthStatus();
+        authNotice = "連携を解除しました。ゲーム記録は端末に残っています。";
+      } catch {
+        authNotice = "連携を解除できませんでした。通信状態を確認してください。";
+      } finally {
+        authBusy = "";
+        if (authDialogOpen) render();
+      }
+      return;
+    }
+    if (target.dataset.action === "auth-revoke") {
+      if (authStatus.authenticated && !confirm("同意を取り消すとNintendo連携も解除します。端末内のゲーム記録は保持されます。")) return;
+      if (authStatus.authenticated) {
+        try { await postAuth("logout"); } catch { return toast("サーバーから連携を解除できませんでした。"); }
+      }
+      localStorage.removeItem(CONSENT_KEY);
+      authLoginUrl = "";
+      authNotice = "同意を取り消しました。認証情報の送信は停止されています。";
+      await refreshAuthStatus();
+      render();
       return;
     }
     if (target.dataset.action === "export") {
@@ -429,9 +665,17 @@
       render();
     }
     if (event.target.id === "restore-file" && event.target.files?.[0]) importBackup(event.target.files[0]);
+    if (event.target.matches("[data-auth-consent]")) {
+      if (event.target.checked) localStorage.setItem(CONSENT_KEY, "accepted");
+      else localStorage.removeItem(CONSENT_KEY);
+      render();
+    }
   });
   matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => {
     if (theme === "system") applyTheme();
   });
   init();
+  refreshAuthStatus().then(() => {
+    if (data) render();
+  });
 })();

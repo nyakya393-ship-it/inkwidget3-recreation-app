@@ -3,7 +3,7 @@
 公開URL: https://nyakya393-ship-it.github.io/inkwidget3-recreation-app/
 
 
-仕様書 v1.4 に沿って作ったサンプルデータ動作版のPWAパッケージです。Nintendoアカウント連携・nxapi・Cloudflare API は仕様書の技術検証待ちのため未実装で、外部への通信は行いません。
+既存の公開ルートPWAは、サンプルデータで動作する静的版として保持しています。Nintendo Account連携・SplatNetデータ同期を含むモジュール版は [`prototype/`](./prototype/) にあり、Cloudflare Worker/D1を設定した環境でのみ認証・同期を利用できます。実アカウントでの認証と本番デプロイはまだ検証していません。
 
 ## ファイル構成
 
@@ -46,13 +46,13 @@ python3 -m http.server 8080
 
 仕様書 v1.4 の方針では Cloudflare Workers（Static Assets）が第一候補です。既存の GitHub リポジトリ・本番環境を変更する場合は、ユーザーの明示的な許可を得てから行ってください。`pwa/` 配下のファイルをそのまま静的アセットとして配置すれば動作します。
 
-## Modular prototype
+## App
 
-The existing root PWA is preserved. An independent, modular prototype is available in [`prototype/`](./prototype/). To run it locally:
+The existing root PWA is preserved. The modular PWA and Worker are available in [`prototype/`](./prototype/). To run the static preview:
 
 ```bash
 cd prototype
 python3 -m http.server 4173
 ```
 
-Open `http://localhost:4173/`. The prototype uses demo records and local browser storage; Nintendo authentication and external data requests are not enabled.
+Open `http://localhost:4173/`. The prototype uses demo records and local browser storage until configured with a Worker. Nintendo authentication and SplatNet requests require Cloudflare secrets and explicit user consent. Read [Nintendo setup](./docs/NINTENDO_SETUP.md) before configuring real account access.

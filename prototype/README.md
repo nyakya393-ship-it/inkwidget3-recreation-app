@@ -4,13 +4,13 @@ Splatoon 3の記録を端末で閲覧・管理するPWAの初期版です。
 
 ## 起動方法
 
-静的ファイルをHTTPサーバーで配信してください（Service WorkerとIndexedDBは`localhost`またはHTTPSが必要です）。
+静的ファイルをHTTPサーバーで配信してください（Service WorkerとIndexedDBは`localhost`またはHTTPSが必要です）。認証・同期を含む全機能の確認にはCloudflare Workerを使用します。
 
 ```sh
 python3 -m http.server 4173
 ```
 
-ブラウザーで `http://localhost:4173` を開きます。依存パッケージ、Nintendo Accountの認証、外部APIへの通信はありません。画面の記録はデモデータです。
+ブラウザーで `http://localhost:4173` を開きます。Workerが接続されていない場合はデモ記録を表示し、認証リクエストは行いません。Cloudflare Worker/D1の設定手順は[`../docs/NINTENDO_SETUP.md`](../docs/NINTENDO_SETUP.md)を参照してください。
 
 ## 現在の機能
 
@@ -22,6 +22,6 @@ python3 -m http.server 4173
 - PWAマニフェストとオフライン用Service Worker
 - レスポンシブレイアウト
 
-## 未実装・未検証
+## 実装済み・未検証
 
-Nintendo Account認証、nxapi連携、実ゲームデータの自動取得、Cloudflare Worker/D1、端末登録・ペアリングは接続していません。認証情報の入力・外部送信も行いません。これらは利用条件と技術的安全性を確認するまで有効化しない方針です。
+Cloudflare Worker/D1設定後に限り、Nintendo Account認証、nxapi認証補助、SplatNet 3履歴の手動取得を利用できます。これらは非公式APIに依存し、実アカウントでの認証・同期はまだ検証していません。ユーザーの明示的同意がない限り、認証情報を送信しません。端末登録・QRペアリング・複数アカウント管理は未実装です。
