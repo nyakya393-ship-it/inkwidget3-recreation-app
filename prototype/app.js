@@ -192,7 +192,7 @@
     session_storage_failed: "認証状態を安全に保存できませんでした。",
     nxapi_client_credentials_not_configured: "nxapi-authの許可済みClient IDがWorkerに設定されていません。",
     nxapi_client_credentials_rejected: "nxapi-authのClient IDが拒否されました。登録と利用許可を確認してください。",
-    nxapi_service_unavailable: "nxapi認証補助サービスが一時的に利用できません。",
+    nxapi_service_unavailable: "nxapi認証補助サービスが一時的に利用できません。時間をおいてから再試行してください。",
     nxapi_rate_limited: "外部サービスの利用頻度制限に達しました。時間をおいてください。",
     nintendo_session_expired: "Nintendoセッションの期限が切れました。再連携してください。",
     coral_auth_required: "Coral認証を先に完了してください。",

@@ -66,7 +66,8 @@ async function apiFetch(env,key,path,init,version=null){
  }
  if(!r.ok){
   const d=await readJson(r.clone());
-  const providerError=new Set(["service_unavailable","rate_limit","unsupported_version","insufficient_scope","invalid_token","invalid_request","unauthorized"]).has(d?.error)?d.error:"unrecognized";
+  const isServiceUnavailable=r.status===503||d?.error==="service_unavailable";
+  const providerError=isServiceUnavailable?"service_unavailable":new Set(["rate_limit","unsupported_version","insufficient_scope","invalid_token","invalid_request","unauthorized"]).has(d?.error)?d.error:"unrecognized";
   console.error("[nxapi-auth] API response rejected",{
    stage:path,
    httpStatus:r.status,
@@ -74,7 +75,7 @@ async function apiFetch(env,key,path,init,version=null){
    jsonParsed:d!==null,
    providerError
   });
-  throw Error(d?.error==="service_unavailable"?"nxapi_service_unavailable":d?.error==="rate_limit"?"nxapi_rate_limited":d?.error==="unsupported_version"?"nxapi_version_unsupported":d?.error==="insufficient_scope"?"nxapi_scope_missing":"nxapi_api_request_failed");
+  throw Error(isServiceUnavailable?"nxapi_service_unavailable":d?.error==="rate_limit"?"nxapi_rate_limited":d?.error==="unsupported_version"?"nxapi_version_unsupported":d?.error==="insufficient_scope"?"nxapi_scope_missing":"nxapi_api_request_failed");
  }
  return r;
 }
