@@ -2,7 +2,7 @@
  * 役割: アプリシェル（HTML / manifest / アイコン）をキャッシュし、オフラインでも起動できるようにする。
  * ゲームデータ本体はアプリ側の IndexedDB に保存する（この SW は API データや認証情報をキャッシュしない）。
  */
-const VERSION = '0.2.0';
+const VERSION = '0.3.0';
 const CACHE_NAME = 'inkwidget3-shell-' + VERSION;
 const APP_SHELL = [
   './',

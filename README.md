@@ -1,4 +1,4 @@
-# イカウィジェット3再現アプリ — PWA版（v0.2.0）
+# イカウィジェット3再現アプリ — PWA版（v0.3.0）
 
 公開URL: https://nyakya393-ship-it.github.io/inkwidget3-recreation-app/
 
@@ -45,3 +45,13 @@ python3 -m http.server 8080
 ## 公開する場合
 
 仕様書 v1.4 の方針では Cloudflare Workers（Static Assets）が第一候補です。既存の GitHub リポジトリ・本番環境を変更する場合は、ユーザーの明示的な許可を得てから行ってください。`pwa/` 配下のファイルをそのまま静的アセットとして配置すれば動作します。
+
+
+## Nintendo連携（Cloudflare Worker版）
+
+Nintendo Account連携・SplatNet 3データ同期は、同一オリジンの Cloudflare Worker（`src/`）とD1で動作します。GitHub Pagesの静的配信では連携APIがないため利用できません。
+
+- 構成: `index.html`（フロント）/ `src/worker.js`・`auth.js`・`znca.js`・`splatnet.js`（認証・同期API）/ `migrations/0001_auth.sql`（D1）
+- 必要なシークレット: `AUTH_ENCRYPTION_KEY`（32バイトのランダム値をBase64）、`NXAPI_AUTH_CLIENT_ID`（nxapi-authのPublic Client ID）
+- 手順: D1作成 → `migrations/0001_auth.sql` 適用 → Workerにシークレット設定 → デプロイ
+- 認証フロー: 同意 → Nintendo公式ログイン → リダイレクトURL貼付 → Coral認証 → SplatNet 3認証 → データ同期
