@@ -651,7 +651,7 @@ const AUTH_ERR={
   nxapi_client_credentials_rejected:'nxapi-authのクライアント認証が拒否されました',
   nxapi_scope_missing:'nxapi-authの権限が不足しています',
   nxapi_rate_limited:'外部APIの利用制限に達しました。時間をおいてお試しください',
-  nxapi_service_unavailable:'外部の認証補助サービスが一時的に応答できませんでした。少し待ってからもう一度お試しください',
+  nxapi_service_unavailable:'外部の認証補助サービスが一時的に混み合っています。少し待ってからもう一度お試しください',
   nxapi_api_request_failed:'外部の認証補助サービスがエラーを返しました。少し待ってからもう一度お試しください',
   nxapi_version_unsupported:'現在のバージョンでは認証できません',
   nxapi_auth_unavailable:'nxapi-authに接続できませんでした',
@@ -1501,7 +1501,7 @@ function renderSettings(){
     <h2>アプリ情報</h2>
     <div class="card" style="padding:2px 2px">
       <div class="set-item"><div><div class="si-label">アプリ名</div><div class="si-sub">イカウィジェット3再現アプリ</div></div></div>
-      <div class="set-item"><div><div class="si-label">バージョン</div><div class="si-sub">0.3.1（仕様書 v1.4 準拠・PWA/ニンテンドー連携対応）</div></div></div>
+      <div class="set-item"><div><div class="si-label">バージョン</div><div class="si-sub">0.3.2（仕様書 v1.4 準拠・PWA/ニンテンドー連携対応）</div></div></div>
       <div class="set-item"><div><div class="si-label">表示データ</div><div class="si-sub">${S.dataSource==='real'?'Nintendo連携で取得した実データ':'サンプルデータ'}</div></div></div>
       <button class="set-item" data-act="install"><span><span class="si-label">ホーム画面に追加</span><span class="si-sub" style="display:block">${S._canInstall?'この端末にアプリとして追加できます':'非対応ブラウザーではSafari等の共有メニューから追加できます'}</span></span><span class="chev">${IC.chevR}</span></button>
       <div class="set-item"><div><div class="si-label">PWA</div><div class="si-sub">manifest / Service Worker 対応（オフライン閲覧可）</div></div></div>

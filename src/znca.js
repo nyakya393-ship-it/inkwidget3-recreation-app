@@ -51,6 +51,17 @@ async function apiFetch(env,key,path,init,version=null){
   });
   throw Error("nxapi_auth_unavailable");
  }
+ for(let attempt=0;(r.status===502||r.status===503||r.status===504)&&attempt<3;attempt++){
+  await new Promise(resolve=>setTimeout(resolve,1000*Math.pow(2,attempt)));
+  try{r=await send(t);}
+  catch(error){
+   console.error("[nxapi-auth] API retry after upstream error failed",{
+    stage:path,
+    failure:error?.name==="TimeoutError"||error?.name==="AbortError"?"timeout":"network_error"
+   });
+   throw Error("nxapi_service_unavailable");
+  }
+ }
  if(r.status===401){
   const d=await readJson(r.clone());
   if(d?.error==="invalid_token"){
@@ -62,17 +73,6 @@ async function apiFetch(env,key,path,init,version=null){
     });
     throw Error("nxapi_auth_unavailable");
    }
-  }
- }
- if(r.status===502||r.status===503||r.status===504){
-  await new Promise(resolve=>setTimeout(resolve,800));
-  try{r=await send(t);}
-  catch(error){
-   console.error("[nxapi-auth] API retry after upstream error failed",{
-    stage:path,
-    failure:error?.name==="TimeoutError"||error?.name==="AbortError"?"timeout":"network_error"
-   });
-   throw Error("nxapi_service_unavailable");
   }
  }
  if(!r.ok){
