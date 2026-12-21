@@ -1,5 +1,8 @@
 # イカウィジェット3再現アプリ — PWA版（v0.2.0）
 
+公開URL: https://nyakya393-ship-it.github.io/inkwidget3-recreation-app/
+
+
 仕様書 v1.4 に沿って作ったサンプルデータ動作版のPWAパッケージです。Nintendoアカウント連携・nxapi・Cloudflare API は仕様書の技術検証待ちのため未実装で、外部への通信は行いません。
 
 ## ファイル構成
